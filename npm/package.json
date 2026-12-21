@@ -1,0 +1,35 @@
+{
+  "name": "tokglass",
+  "version": "1.0.0",
+  "description": "Token usage for every AI coding agent on your machine, as a card you can post.",
+  "bin": {
+    "tokglass": "bin/tokglass.js"
+  },
+  "files": [
+    "bin/tokglass.js",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "tokens",
+    "token-usage",
+    "ai",
+    "agents",
+    "opencode",
+    "codex",
+    "claude-code",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qa5u/tokglass.git"
+  },
+  "homepage": "https://github.com/qa5u/tokglass#readme",
+  "bugs": {
+    "url": "https://github.com/qa5u/tokglass/issues"
+  },
+  "author": "qa5u",
+  "license": "MIT"
+}

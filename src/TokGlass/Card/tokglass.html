@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>tokglass — usage card</title>
+<meta name="claude:search" content="An animated token usage card for tokglass. A curved line climbs day by day over any number of days with a counting total, drawn from local usage.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#08080c;--panel:#0c0c12;--line:#1c1c26;--line2:#2a2a38;
+  --fg:#ecedf5;--mut:#8b8b9c;--dim:#5c5c6c;
+  --blue:#4d63ff;--green:#22e07a;
+  --mono:ui-monospace,SFMono-Regular,"Cascadia Mono",Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 Sora,system-ui,sans-serif;display:flex;flex-direction:column;min-height:100%}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 20px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600}
+.brand i{width:9px;height:9px;border-radius:2px;background:var(--green);display:block}
+.status{font:12px var(--mono);color:var(--mut);text-align:right;min-height:15px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 296px;min-height:0}
+.stage{padding:24px;display:flex;flex-direction:column;gap:12px;min-width:0}
+canvas{width:100%;max-width:980px;aspect-ratio:16/9;display:block;border-radius:12px;background:#000}
+input[type=range]{width:100%;max-width:980px;accent-color:var(--blue);margin:0}
+aside{border-left:1px solid var(--line);background:var(--panel);padding:20px 18px;display:flex;flex-direction:column;gap:20px;overflow:auto}
+.grp{display:flex;flex-direction:column;gap:8px}
+.lbl{font:12px var(--mono);color:var(--dim)}
+.hint{font:11.5px var(--mono);color:var(--dim);line-height:1.4}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button,.file{font:inherit;font-size:13px;color:var(--fg);background:#0f0f16;border:1px solid var(--line2);border-radius:7px;padding:7px 11px;cursor:pointer;line-height:1.1}
+button:hover,.file:hover{border-color:#3b3b4d;background:#15151f}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+button:focus-visible,.file:focus-within,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#ttl,#dn{font:inherit;font-size:13px;color:var(--fg);background:#101019;border:1px solid var(--line2);border-radius:7px;padding:7px 9px}
+#ttl{width:100%}
+#dn{width:62px;text-align:center;font-family:var(--mono)}
+#dn::-webkit-outer-spin-button,#dn::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+#dn{appearance:textfield}
+.file{position:relative;overflow:hidden;display:inline-flex;align-items:center}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.primary{background:var(--green);border-color:var(--green);color:#04120b;font-weight:600;width:100%;padding:9px 12px}
+.primary:hover{background:#3cf090;border-color:#3cf090}
+.primary:disabled{opacity:.55}
+@media(max-width:880px){
+  main{grid-template-columns:1fr}
+  aside{border-left:0;border-top:1px solid var(--line)}
+  .stage{padding:16px}
+}
+@media(prefers-reduced-motion:reduce){canvas{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><i></i>tokglass</div>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+</header>
+<main>
+  <section class="stage">
+    <canvas id="c" width="1600" height="900" role="img" aria-label="Animated token usage card"></canvas>
+    <input id="s" type="range" min="0" max="7" step="0.01" value="0" aria-label="Timeline">
+  </section>
+  <aside class="panel">
+    <div class="grp">
+      <label class="lbl" for="ttl">Name on the card</label>
+      <input id="ttl" type="text" value="mar" maxlength="18" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="grp">
+      <span class="lbl">Days</span>
+      <div class="row">
+        <button data-n="7" aria-pressed="true">7</button>
+        <button data-n="10">10</button>
+        <button data-n="30">30</button>
+        <input id="dn" type="number" min="1" max="365" step="1" value="7" aria-label="Custom number of days" inputmode="numeric">
+      </div>
+      <span class="hint" id="rangehint"></span>
+    </div>
+    <div class="grp">
+      <span class="lbl">Background</span>
+      <div class="row">
+        <label class="file">Choose file<input id="bg" type="file" accept="video/*,image/*"></label>
+        <button id="nobg">Clear</button>
+      </div>
+      <span class="hint">MP4, WebM, GIF or PNG. GIFs are converted to a looping clip.</span>
+    </div>
+    <div class="grp">
+      <span class="lbl">Playback</span>
+      <div class="row"><button id="p">Pause</button><button id="r">Replay</button></div>
+    </div>
+    <div class="grp">
+      <button id="x" class="primary">Export MP4</button>
+      <span class="hint">1600 x 900, 60 fps, 7 seconds</span>
+    </div>
+  </aside>
+</main>
+<script>
+const c=document.getElementById('c'),s=document.getElementById('s'),pb=document.getElementById('p');
+const DUR=7,END=Date.UTC(2026,11,21);
+let n=7,t=0,play=true,last=null,days=[],title='mar';
+let data=null,media=null,dirty=true,exporting=false,animImg=false;
+// one point per calendar day ending on the newest date; missing days count as 0
+function make(){const by={};for(const e of data)by[e.date]=(by[e.date]||0)+(+e.tokens||0);
+ const end=data.length?Date.parse(Object.keys(by).sort().pop()):Date.now();let sum=0;
+ days=Array.from({length:n},(_,i)=>{const d=new Date(end-(n-1-i)*864e5),v=by[d.toISOString().slice(0,10)]||0,o=sum;sum+=v;return{v,o,c:sum,d}})}
+const cl=v=>Math.max(0,Math.min(1,v)),out=v=>1-Math.pow(1-cl(v),4),back=v=>{v=cl(v)-1;return 1+v*v*(2.4*v+1.4)};
+const fmt=v=>v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?Math.round(v/1e3)+'K':String(Math.round(v));
+const day=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+const x=c.getContext('2d');
+const path=(g,X,Y,W,H,r)=>{g.beginPath();g.roundRect(X,Y,W,H,Math.max(0,Math.min(r,W/2,H/2)))};
+function box(X,Y,W,H,r,f){path(x,X,Y,W,H,r);x.fillStyle=f;x.fill()}
+function txt(str,X,Y,size,col,weight=400,al='left'){x.font=`${weight} ${size}px Sora,system-ui,sans-serif`;x.fillStyle=col;x.textAlign=al;x.fillText(str,X,Y)}
+function draw(t){
+ x.clearRect(0,0,1600,900);box(0,0,1600,900,52,'#4d63ff');
+ const a=out(t/.7),W=600+912*a,H=300+460*a,X=800-W/2,Y=410-H/2;
+ x.save();path(x,X,Y,W,H,64);x.clip();
+ if(media){const mw=media.videoWidth||media.naturalWidth,mh=media.videoHeight||media.naturalHeight;
+  if(mw){const z=Math.max(W/mw,H/mh);x.drawImage(media,800-mw*z/2,410-mh*z/2,mw*z,mh*z)}}
+ x.fillStyle='rgba(0,0,0,.75)';x.fillRect(X,Y,W,H);
+ x.globalAlpha=cl((t-.5)/.4);
+ const u=cl((t-.8)/4.8),k=(u<.5?2*u*u:1-2*(1-u)*(1-u))*n,done=Math.min(n-1,Math.floor(k)),f=cl(k-done);
+ const max=Math.max(1,days[n-1].c*1.08),L=130,R=1470,B=600,TOP=300,step=(R-L)/n;
+ txt(title,112,126,42,'#fff',700);txt(`Tokens, last ${n} days`,112,166,25,'#999');
+ txt(`${day(days[0].d)} to ${day(days[n-1].d)}, ${days[n-1].d.getUTCFullYear()}`,1488,126,27,'#999',400,'right');
+ txt(fmt(days[done].o+days[done].v*f),108,284,112,'#fff',700);
+ const P=[[L,B],...days.map((d,i)=>[L+step*(i+1),B-d.c/max*(B-TOP)])];
+ days.forEach((d,j)=>{if(n<=10||j%5===4)txt(day(d.d),P[j+1][0],642,n>7?19:22,'#999',400,'center')});
+ x.save();x.beginPath();x.rect(0,0,L+step*k,900);x.clip();
+ x.beginPath();x.moveTo(L,B);for(let i=1;i<P.length;i++){const[px,py]=P[i-1],[qx,qy]=P[i],m=(px+qx)/2;x.bezierCurveTo(m,py,m,qy,qx,qy)}
+ x.strokeStyle='#22e07a';x.lineWidth=8;x.lineCap='round';x.stroke();
+ x.lineTo(R,B);x.closePath();x.fillStyle='#22e07a22';x.fill();x.restore();
+ const peak=days.reduce((p,d,j)=>d.v>days[p].v?j:p,0);
+ [['Daily average',fmt(days.reduce((s,d)=>s+d.v,0)/n)],['Peak day',fmt(days[peak].v)],['Today',fmt(days[n-1].v)]].forEach(([l,v],j)=>{
+  const bx=108+j*466;box(bx,664,450,100,32,'#ffffff12');txt(l,bx+225,702,23,'#999',400,'center');txt(v,bx+225,746,40,'#fff',600,'center')});
+ x.restore();
+ txt('qa5u/tokglass',64,868,52,'#fff',700);txt('Your tokens, clearly',1536,862,27,'#fff',400,'right');
+}
+// deterministic frame hook for the MP4 export
+window.renderAt=v=>draw(v);
+function set(m){n=Math.max(1,Math.min(365,Math.round(+m)||1));dirty=true;make();t=0;play=true;pb.textContent='Pause';document.querySelectorAll('[data-n]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===n));const dn=document.getElementById('dn');if(dn&&+dn.value!==n)dn.value=n;
+ const hint=document.getElementById('rangehint');if(hint&&days.length){const a=days[0].d,b=days[days.length-1].d,ya=a.getUTCFullYear(),yb=b.getUTCFullYear();hint.textContent=`${fmt(b?days[days.length-1].c:0)} tokens · ${day(a)}${ya===yb?'':', '+ya} to ${day(b)}, ${yb}`}}
+document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>set(+b.dataset.n));
+document.getElementById('dn').oninput=e=>{const v=Math.round(+e.target.value);if(v>=1)set(v)};
+document.getElementById('ttl').oninput=e=>{title=(e.target.value||'').slice(0,18);dirty=true;
+ try{localStorage.setItem('tokglass.title',title)}catch(err){}};
+try{const saved=localStorage.getItem('tokglass.title');if(saved!==null){title=saved;document.getElementById('ttl').value=saved;dirty=true}}catch(err){}
+pb.onclick=()=>{if(t>=DUR){t=0;play=true}else play=!play;pb.textContent=play?'Pause':'Play'};
+document.getElementById('r').onclick=()=>set(n);
+s.oninput=()=>{t=+s.value;play=false;pb.textContent='Play'};
+data=[];set(7);
+window.tokglass={setData(list){data=(list||[]).map(e=>({date:e.date,tokens:+e.tokens||0}));set(n)},setRange:set};
+window.tokglass.debug=()=>({t,n,days:days.map(d=>({date:d.d.toISOString().slice(0,10),v:d.v,o:d.o,c:d.c})),
+ media:media?{tag:media.tagName,duration:media.duration,currentTime:media.currentTime,paused:media.paused}:null});
+const bgstage=document.createElement('div');
+bgstage.setAttribute('aria-hidden','true');
+bgstage.style.cssText='position:fixed;left:-8px;top:-8px;width:4px;height:4px;overflow:hidden;opacity:.01;pointer-events:none;z-index:-1';
+document.body.appendChild(bgstage);
+const drop=()=>{if(media&&media.pause)media.pause();if(media)URL.revokeObjectURL(media.src);media=null;animImg=false;if(bgstage)bgstage.replaceChildren();dirty=true};
+document.getElementById('bg').onchange=async e=>{const f=e.target.files[0];if(!f)return;drop();
+ const isVideo=f.type.startsWith('video'),animated=!isVideo&&(/gif|apng|webp/i.test(f.type||'')||/\.(gif|apng|webp)$/i.test(f.name||''));
+ if(animated){
+  status.textContent='Preparing background…';
+  try{
+   const r=await fetch('/api/bg/animated',{method:'POST',body:f});
+   if(!r.ok)throw new Error((await r.text()).slice(0,120)||('http '+r.status));
+   const blob=await r.blob();
+   const vm=document.createElement('video');
+   vm.muted=vm.loop=vm.playsInline=true;vm.autoplay=true;
+   vm.oncanplay=()=>{dirty=true;vm.play().catch(()=>{})};
+   vm.onerror=()=>{status.textContent='This background could not be converted.'};
+   vm.src=URL.createObjectURL(blob);
+   bgstage.replaceChildren(vm);media=vm;animImg=false;dirty=true;status.textContent='';
+  }catch(err){status.textContent='Background: '+err.message}
+  return;
+ }
+ const m=document.createElement(isVideo?'video':'img');
+ m.onerror=()=>{status.textContent='This file can’t be played here. Try an H.264 MP4, a WebM or a GIF.'};
+ if(isVideo){m.muted=m.loop=m.playsInline=true;m.autoplay=true;
+  m.oncanplay=()=>{dirty=true;m.play().catch(()=>{})}}
+ else{m.onload=()=>{dirty=true}}
+ m.src=URL.createObjectURL(f);if(isVideo)m.play().catch(()=>{});bgstage.replaceChildren(m);media=m;dirty=true};
+document.getElementById('nobg').onclick=()=>{drop();document.getElementById('bg').value=''};
+addEventListener('input',()=>dirty=true);addEventListener('click',()=>dirty=true);document.fonts.ready.then(()=>dirty=true);
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){t=DUR;play=false;pb.textContent='Play'}
+requestAnimationFrame(function loop(now){if(play&&last!==null)t=Math.min(DUR,t+(now-last)/1000);last=now;if(t>=DUR&&play){play=false;pb.textContent='Play'}s.value=t;if(!exporting&&(play||dirty||animImg||(media&&media.tagName==='VIDEO'))){draw(t);dirty=false}requestAnimationFrame(loop)});
+
+// ---- live data from the local TokGlass app ----
+const status=document.getElementById('status'),xbtn=document.getElementById('x');
+let applied=null;
+function apply(payload){
+ const list=(payload&&payload.days)||[];
+ const sig=JSON.stringify(list);
+ if(sig===applied)return false;
+ applied=sig;window.tokglass.setData(list);return true}
+async function load(){
+ try{
+  const r=await fetch('/api/usage?days=365',{cache:'no-store'});
+  if(!r.ok)throw new Error('http '+r.status);
+  apply(await r.json());status.textContent=''
+ }catch(e){status.textContent='Not connected to TokGlass — no usage loaded.'}}
+load();setInterval(load,10000);addEventListener('focus',load);
+
+// ---- MP4 export: deterministic frames, handed to ffmpeg ----
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function seekBg(tt){return new Promise(res=>{
+ if(!media||media.tagName!=='VIDEO'||!isFinite(media.duration)||!media.duration)return res();
+ let done=false;const fin=()=>{if(done)return;done=true;media.removeEventListener('seeked',fin);res()};
+ media.addEventListener('seeked',fin);
+ try{media.currentTime=Math.min(Math.max(0,tt),Math.max(0,media.duration-0.04))}catch{fin()}
+ setTimeout(fin,2000)})}
+xbtn.onclick=async()=>{
+ if(exporting)return;
+ exporting=true;const wasPlaying=play;play=false;pb.textContent='Play';xbtn.disabled=true;
+ try{
+  await document.fonts.ready;await wait(50);
+  const start=await fetch('/api/export/start',{method:'POST'});
+  if(!start.ok)throw new Error('server said '+start.status);
+  if(media&&media.tagName==='VIDEO')media.pause();
+  const FPS=60,total=Math.round(DUR*FPS);
+  const wall=performance.now();
+  for(let i=0;i<=total;i++){
+   const tt=Math.min(DUR,i/FPS);
+   // an animated image cannot be seeked, so capture it against the wall clock
+   if(animImg){const due=wall+i*1000/FPS;const ms=due-performance.now();if(ms>0)await wait(ms)}
+   s.value=tt;
+   await seekBg(tt);
+   window.renderAt(tt);
+   const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+   if(!blob)throw new Error('canvas capture failed');
+   const res=await fetch('/api/export/frame?i='+i,{method:'POST',body:blob});
+   if(!res.ok)throw new Error('frame '+i+' rejected');
+   if(i%20===0)status.textContent='Rendering '+Math.round(i/total*100)+'%';
+   if(i%10===0)await wait(0);
+  }
+  status.textContent='Encoding with ffmpeg…';
+  const fin=await fetch('/api/export/finish',{method:'POST'});
+  const j=await fin.json();
+  if(!fin.ok||j.error)throw new Error(j.error||'encode failed');
+  const a=document.createElement('a');
+  a.href=j.url;a.download=j.name;document.body.appendChild(a);a.click();a.remove();
+  status.textContent='Saved '+j.name;
+ }catch(e){status.textContent='Export failed: '+e.message}
+ finally{exporting=false;xbtn.disabled=false;dirty=true;last=null;
+  if(wasPlaying){t=0;play=true;pb.textContent='Pause'}}
+};
+</script>
+</body>
+</html>
