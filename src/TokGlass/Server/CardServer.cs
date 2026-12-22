@@ -104,7 +104,13 @@ public sealed class CardServer : IDisposable
 
                     case "/api/export/finish" when method == "POST":
                     {
-                        var (ok, json) = FinishExport();
+                        var format = query.TryGetValue("format", out var f) && f.Equals("gif", StringComparison.OrdinalIgnoreCase)
+                            ? "gif" : "mp4";
+                        var fps = query.TryGetValue("fps", out var sf) && int.TryParse(sf, out var nf) && nf is >= 10 and <= 60
+                            ? nf : (format == "gif" ? 25 : 60);
+                        var kind = query.TryGetValue("kind", out var k) &&
+                                   k.Equals("rank", StringComparison.OrdinalIgnoreCase) ? "rank" : "usage";
+                        var (ok, json) = FinishExport(format, fps, kind);
                         Http.Status(stream, ok ? 200 : 500, "application/json", json);
                         return;
                     }
@@ -134,7 +140,13 @@ public sealed class CardServer : IDisposable
                             Http.Status(stream, 404, "text/plain", "not found");
                             return;
                         }
-                        Http.File(stream, file, "video/mp4", name);
+                        var type = Path.GetExtension(name).ToLowerInvariant() switch
+                        {
+                            ".gif" => "image/gif",
+                            ".png" => "image/png",
+                            _ => "video/mp4",
+                        };
+                        Http.File(stream, file, type, name);
                         return;
                     }
 
@@ -181,7 +193,7 @@ public sealed class CardServer : IDisposable
         }
     }
 
-    private (bool Ok, string Json) FinishExport()
+    private (bool Ok, string Json) FinishExport(string format, int fps, string kind)
     {
         string dir;
         int frames;
@@ -198,16 +210,30 @@ public sealed class CardServer : IDisposable
         if (ffmpeg is null)
             return (false, JsonSerializer.Serialize(new { error = "ffmpeg not found on PATH" }));
 
-        var name = $"tokglass-{DateTime.Now:yyyy-MM-dd-HHmmss}.mp4";
+        var extension = format == "gif" ? "gif" : "mp4";
+        var prefix = kind == "rank" ? "tokglass-rank" : "tokglass";
+        var name = $"{prefix}-{DateTime.Now:yyyy-MM-dd-HHmmss}.{extension}";
         var outPath = Path.Combine(Paths.ExportDir, name);
-        var args = string.Join(' ',
-            "-y", "-hide_banner", "-loglevel", "error",
-            "-framerate 60",
-            $"-i \"{Path.Combine(dir, "f-%05d.png")}\"",
-            "-c:v libx264", "-preset medium", "-crf 18",
-            "-pix_fmt yuv420p", "-s 1600x900", "-r 60",
-            "-movflags +faststart",
-            $"\"{outPath}\"");
+        var input = Path.Combine(dir, "f-%05d.png");
+        var scale = "scale=trunc(iw/2)*2:trunc(ih/2)*2";
+
+        var args = format == "gif"
+            ? string.Join(' ',
+                "-y", "-hide_banner", "-loglevel", "error",
+                $"-framerate {fps}",
+                $"-i \"{input}\"",
+                "-vf", $"\"fps={fps},scale=600:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4\"",
+                "-loop 0",
+                $"\"{outPath}\"")
+            : string.Join(' ',
+                "-y", "-hide_banner", "-loglevel", "error",
+                $"-framerate {fps}",
+                $"-i \"{input}\"",
+                "-vf", $"\"{scale}\"",
+                "-c:v libx264", "-preset medium", "-crf 18",
+                "-pix_fmt yuv420p", $"-r {fps}",
+                "-movflags +faststart",
+                $"\"{outPath}\"");
 
         var psi = new ProcessStartInfo(ffmpeg, args)
         {

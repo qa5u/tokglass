@@ -49,15 +49,22 @@ own folder, tokglass finds them without a code change. It looks for input, outpu
 reasoning, cache read and cache write numbers, takes one record per message, and
 skips totals so nothing is counted twice. New agents work the day you install them.
 
-## The card
+## The cards
 
-- 7, 10 or 30 days, or type any number of days up to 365
-- your name at the top is editable
-- background from an MP4, WebM, GIF or PNG; GIFs are converted once to a looping clip
-- **Export MP4** writes 1600×900, 60 fps, 7 seconds to `Pictures\TokGlass`
+The top of the page switches between two cards.
 
-The card counts input + output + reasoning + cache read + cache write, which is why
-the number is larger than what the vendor bills.
+**Usage** — the animated line over 7, 10 or 30 days, or any range you type.
+Background from an MP4, WebM, GIF or PNG (GIFs are converted once to a looping
+clip). Exports MP4 at 1600×900, 60 fps, 7 seconds.
+
+**Rank** — a portrait tier card. Your last 7 days pick the tier: Wanderer,
+Shade, Wraith, Phantom or Sovereign, each with its own colour, emblem, rotating
+halo, drifting sparks and a light sweep. Download the still as PNG (800×1040),
+or the loop as GIF (600×780) or MP4 (800×1040, 60 fps, 6 seconds).
+
+Both cards count input + output + reasoning + cache read + cache write, which is
+why the number is larger than what the vendor bills. Your name is editable on
+both and is remembered.
 
 ## Commands
 
