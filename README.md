@@ -1,99 +1,57 @@
-# tokglass
+# TokGlass
 
-Token usage for every AI coding agent on your machine, drawn as a card you can post.
+TokGlass is a small Windows app for one question: where did all my AI tokens go?
 
-It reads the history the tools already keep on disk. No account, no API key, no
-telemetry, nothing leaves the computer.
-
-```
-npm i -g tokglass
-tokglass
-```
+It reads the usage logs your coding agents already write to disk and turns them
+into a local dashboard. No account, no API key, no telemetry. Your history never
+leaves the machine.
 
 ## Install
 
-**npm** — first run downloads the Windows build (about 35 MB) into
-`%LOCALAPPDATA%\TokGlass\app`, indexes your history once, then opens the card.
-Every start after that takes about a second.
+Grab the installer from [Releases](https://github.com/qa5u/tokglass/releases/latest):
 
-**Without npm** — take `tokglass-win-x64.zip` from
-[Releases](https://github.com/qa5u/tokglass/releases), unzip it anywhere, run
-`TokGlass.exe`.
+**TokGlass_2.1.0_x64-setup.exe**
 
-Windows 10/11 on x64. MP4 export needs ffmpeg on your PATH
-(`winget install Gyan.FFmpeg`); everything else works without it.
+Run it. It installs for your user only, so Windows won't ask for admin rights,
+and adds TokGlass to the Start menu and your desktop. The first launch imports
+whatever history is already on disk; after that it rescans on its own.
 
-## What it reads
+TokGlass also keeps itself up to date. It checks GitHub every few hours,
+downloads a newer installer in the background, and asks before installing. You
+can run a check yourself from Settings whenever you like.
 
-Nothing to configure. If one of these is on the machine, its usage is counted.
+Windows 10 or 11, 64-bit. MP4 export needs `ffmpeg` on your PATH
+(`winget install Gyan.FFmpeg`). PNG and GIF export work without it.
 
-**Read exactly**
+## What it supports
 
-| Agent | Source |
-| --- | --- |
-| OpenCode | `%USERPROFILE%\.local\share\opencode\opencode.db` |
-| Claude Code | `%USERPROFILE%\.claude\projects\**\*.jsonl` |
-| Codex CLI | `%USERPROFILE%\.codex\sessions\**\*.jsonl` |
+**Agents, read exactly**
 
-**Found automatically**
+- OpenCode
+- Claude Code
+- Codex CLI
+
+**Agents, found automatically**
 
 Gemini CLI, Qwen Code, Copilot CLI, Pi, Cline, Roo Code, Kilo Code, Kiro, Trae,
 Kimi, Antigravity, Grok CLI, Droid, Crush, Cursor, Windsurf, Continue, Amp, Zed,
-Goose, Hermes, OpenClaw, WorkBuddy, CodeBuddy, Muse, DSH, ZCode, Mimo, Devin,
+Goose, Hermes, OpenClaw, WorkBuddy, CodeBuddy, Muse, DSH, ZCode, Mimo, Devin and
 AIChat.
 
-**Anything else**
+**Anything else** that writes token counts into JSON or JSONL logs inside its
+own folder is picked up by a universal reader, so new agents work without an
+update.
 
-If a tool writes token counts into a `.jsonl`, `.ndjson` or `.json` log inside its
-own folder, tokglass finds them without a code change. It looks for input, output,
-reasoning, cache read and cache write numbers, takes one record per message, and
-skips totals so nothing is counted twice. New agents work the day you install them.
+**What you get**
 
-## The cards
-
-The top of the page switches between two cards.
-
-**Usage** — the animated line over 7, 10 or 30 days, or any range you type.
-Background from an MP4, WebM, GIF or PNG (GIFs are converted once to a looping
-clip). Exports MP4 at 1600×900, 60 fps, 7 seconds.
-
-**Rank** — a portrait tier card. Your last 7 days pick the tier: Wanderer,
-Shade, Wraith, Phantom or Sovereign, each with its own colour, emblem, rotating
-halo, drifting sparks and a light sweep. Download the still as PNG (800×1040),
-or the loop as GIF (600×780) or MP4 (800×1040, 60 fps, 6 seconds).
-
-Both cards count input + output + reasoning + cache read + cache write, which is
-why the number is larger than what the vendor bills. Your name is editable on
-both and is remembered.
-
-## Commands
-
-| Command | What it does |
-| --- | --- |
-| `tokglass` | start in the background, open the card |
-| `tokglass scan` | re-index history and print a report per agent |
-| `tokglass stop` | stop the background process |
-| `tokglass --no-browser` | start without opening a tab |
-
-## Where things live
-
-- `%LOCALAPPDATA%\TokGlass\cache.db` — one row per assistant message
-- `%LOCALAPPDATA%\TokGlass\card-url.txt` — the URL the server is on
-- `%USERPROFILE%\Pictures\TokGlass` — exported MP4s
-
-The server binds to `127.0.0.1` on a random port and serves one local page.
-
-## Build from source
-
-Needs the .NET 8 SDK.
-
-```bat
-build.bat
-```
-
-That publishes a single `TokGlass.exe` to `%LOCALAPPDATA%\TokGlass\app`. Run it
-directly, or put that folder on your PATH and call `TokGlass`. Plain
-`dotnet build` works too if you prefer to run it from the repo.
+- An overview of today, this month and where the spend is going
+- A calendar where each day turns greener the more tokens you spent
+- Analytics, sessions, models, projects and per-agent detection status
+- A rank card with a for-fun worldwide percentile, exported as PNG, GIF or MP4
+- A video maker for the animated usage card
+- Your own window background: colour, image, GIF or video
+- One running instance, a tray icon, start with Windows, and automatic rescans
+  that only read new log lines
 
 ## License
 
