@@ -302,6 +302,7 @@ function drawRank(time){
  g.addColorStop(0,tier.top);g.addColorStop(.72,'#0b0b0f');g.addColorStop(1,'#0b0b0f');
 
  rx.save();path(rx,0,0,W,H,44*S);rx.clip();rx.fillStyle=g;rx.fillRect(0,0,W,H);
+ path(rx,.5*S,.5*S,W-S,H-S,44*S);rx.strokeStyle='rgba(255,255,255,.10)';rx.lineWidth=S;rx.stroke();
 
  const halo=haloLayer(S,tier.accent);
  rx.save();
