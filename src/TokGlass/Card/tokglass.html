@@ -60,8 +60,8 @@ button,.file{font:inherit;font-size:13px;color:var(--fg);background:#0f0f16;bord
 button:hover,.file:hover{border-color:#3b3b4d;background:#15151f}
 button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 button:focus-visible,.file:focus-within,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-#ttl,#dn{font:inherit;font-size:13px;color:var(--fg);background:#101019;border:1px solid var(--line2);border-radius:7px;padding:7px 9px}
-#ttl{width:100%}
+#ttl,#ttl2,#dn{font:inherit;font-size:13px;color:var(--fg);background:#101019;border:1px solid var(--line2);border-radius:7px;padding:7px 9px}
+#ttl,#ttl2{width:100%}
 #dn{width:62px;text-align:center;font-family:var(--mono)}
 #dn::-webkit-outer-spin-button,#dn::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 #dn{appearance:textfield}
@@ -237,7 +237,7 @@ const TIERS=[
 const RANK_FONT='Inter,-apple-system,system-ui,sans-serif';
 const tierIndex=t=>TIERS.indexOf(t);
 const rankActive=()=>!document.getElementById('pane-rank').hidden;
-const compact=v=>fmt(v).replace(/0+(?=K|M|B|T)$/,'').replace(/\.$/,'');
+const compact=v=>v>=1e9?(v/1e9).toFixed(2).replace(/\.?0+$/,'')+'B':v>=1e6?(v/1e6).toFixed(2).replace(/\.?0+$/,'')+'M':v>=1e3?(v/1e3).toFixed(2).replace(/\.?0+$/,'')+'K':String(Math.round(v));
 const reduceMotion=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 let week=0,prev=0,tier=TIERS[0];
 
