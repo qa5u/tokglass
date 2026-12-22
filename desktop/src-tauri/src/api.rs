@@ -48,7 +48,7 @@ pub struct App {
     pub update: Mutex<crate::update::State>,
 }
 
-pub const VERSION: &str = "2.1.1";
+pub const VERSION: &str = "2.1.2";
 
 impl App {
     pub fn new(store: Store, pricing: Pricing, settings: Settings) -> Self {
@@ -194,6 +194,9 @@ const EMBEDDED_UI: &[(&str, &str)] = &[
     ("charts.js", include_str!("../../ui/charts.js")),
     ("icons.js", include_str!("../../ui/icons.js")),
 ];
+
+/// Binary UI assets: the app mark in the titlebar.
+const EMBEDDED_ASSETS: &[(&str, &[u8])] = &[("logo.png", include_bytes!("../../ui/logo.png"))];
 
 fn resolve_ui_dir() -> PathBuf {
     if let Ok(exe) = std::env::current_exe() {
@@ -581,6 +584,9 @@ fn static_file(app: &App, rel: &str) -> Response {
     // single copied exe is a working app.
     if let Some((_, body)) = EMBEDDED_UI.iter().find(|(name, _)| *name == rel) {
         return Response::new(200, ct, body.as_bytes().to_vec());
+    }
+    if let Some((_, bytes)) = EMBEDDED_ASSETS.iter().find(|(name, _)| *name == rel) {
+        return Response::new(200, ct, bytes.to_vec());
     }
     Response::text(404, "not found")
 }
