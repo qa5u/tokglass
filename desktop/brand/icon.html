@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden;width:100vw;height:100vh}svg{display:block;width:100vw;height:100vh}</style>
+</head>
+<body>
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0.1" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#241B50"/>
+      <stop offset="0.55" stop-color="#110E22"/>
+      <stop offset="1" stop-color="#08070F"/>
+    </linearGradient>
+    <linearGradient id="aur" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A78BFA"/>
+      <stop offset="0.5" stop-color="#5B8CFF"/>
+      <stop offset="1" stop-color="#5EF2D6"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.62"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.98"/>
+    </linearGradient>
+    <filter id="blur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="52"/></filter>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="20"/></filter>
+    <clipPath id="tile"><rect width="1024" height="1024" rx="228"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="url(#bg)"/>
+    <ellipse cx="338" cy="300" rx="390" ry="300" fill="#7C5CFF" opacity="0.58" filter="url(#blur)"/>
+    <ellipse cx="726" cy="768" rx="380" ry="300" fill="#5EF2D6" opacity="0.38" filter="url(#blur)"/>
+    <ellipse cx="540" cy="540" rx="240" ry="210" fill="#8FA8FF" opacity="0.18" filter="url(#blur)"/>
+  </g>
+
+  <!-- A visible rim so the tile still reads on a dark taskbar. -->
+  <rect x="6" y="6" width="1012" height="1012" rx="224" fill="none"
+        stroke="url(#aur)" stroke-opacity="0.42" stroke-width="12"/>
+  <rect x="28" y="28" width="968" height="968" rx="202" fill="none"
+        stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="4"/>
+
+  <g filter="url(#glow)" opacity="0.55" fill="#8FA8FF">
+    <rect x="300" y="560" width="124" height="220" rx="38"/>
+    <rect x="450" y="452" width="124" height="328" rx="38"/>
+    <rect x="600" y="340" width="124" height="440" rx="38"/>
+  </g>
+  <g fill="url(#bar)">
+    <rect x="300" y="560" width="124" height="220" rx="38"/>
+    <rect x="450" y="452" width="124" height="328" rx="38"/>
+    <rect x="600" y="340" width="124" height="440" rx="38"/>
+  </g>
+
+  <!-- No decorative arc: at 16px it reads as a stray line above the bars. -->
+</svg>
+</body>
+</html>

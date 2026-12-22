@@ -27,7 +27,7 @@ public sealed class CardServer : IDisposable
     public int Port { get; }
     public string Url => $"http://127.0.0.1:{Port}/";
 
-    private static readonly Regex SafeName = new(@"^[A-Za-z0-9._-]+\.mp4$", RegexOptions.Compiled);
+    private static readonly Regex SafeName = new(@"^[A-Za-z0-9._-]+\.(mp4|gif|png)$", RegexOptions.Compiled);
 
     public CardServer(UsageService usage)
     {

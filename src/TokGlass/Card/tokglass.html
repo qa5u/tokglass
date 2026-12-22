@@ -218,19 +218,19 @@ window.renderAt=v=>draw(v);
 const rc=document.getElementById('rankc'),rx=rc.getContext('2d');
 const ROMAN=['I','II','III','IV','V'];
 const TIERS=[
- {name:'Wanderer',accent:'#c9ced9',top:'#4a4f5c',min:0,
+ {name:'Wanderer',accent:'#c9ced9',top:'#4a4f5c',min:0,pct:60,
   shape:[[100,100,100,12,162,100,.20],[100,100,162,100,100,188,.69],[100,100,100,188,38,100,.53],[100,100,38,100,100,12,.36]],
   dots:[[151,261,3,-2],[339,231,3,-4],[36,342,6,-2],[312,169,3,-5],[270,248,6,-3],[357,330,3,-1],[355,148,6,-5],[37,281,3,-1],[332,120,6,0],[167,231,6,-5],[248,211,6,-1],[217,134,3,-1],[283,165,6,-5],[253,309,6,-3],[289,323,6,-4],[209,246,6,-4]]},
- {name:'Shade',accent:'#8ff0de',top:'#0b5c58',min:25e6,
+ {name:'Shade',accent:'#8ff0de',top:'#0b5c58',min:25e6,pct:25,
   shape:[[100,100,100,12,159,73,.20],[100,100,159,73,136,171,.59],[100,100,136,171,64,171,.33],[100,100,64,171,41,73,.72],[100,100,41,73,100,12,.46]],
   dots:[[148,341,6,-5],[44,329,6,-4],[113,288,6,-4],[322,255,3,-5],[365,164,6,-2],[93,126,6,-5],[277,132,6,0],[240,339,3,0],[180,219,6,0],[52,264,3,-3],[330,194,6,-4],[150,119,6,0],[69,137,3,-1],[238,184,6,-1],[51,360,6,-2],[214,355,3,-3]]},
- {name:'Wraith',accent:'#9cc8ff',top:'#14398a',min:150e6,
+ {name:'Wraith',accent:'#9cc8ff',top:'#14398a',min:150e6,pct:10,
   shape:[[100,100,100,12,143,56,.20],[100,100,143,56,154,144,.53],[100,100,154,144,100,188,.20],[100,100,100,188,46,144,.53],[100,100,46,144,57,56,.20],[100,100,57,56,100,12,.53]],
   dots:[[222,227,6,-5],[334,284,3,-4],[289,179,6,-5],[151,349,6,-3],[162,243,6,-4],[203,112,6,-4],[191,115,6,-4],[331,271,3,0],[354,270,6,-3],[210,283,6,-4],[172,298,6,0],[331,125,3,-2],[158,270,6,-2],[333,263,6,-1],[216,157,6,-2],[334,177,6,-3]]},
- {name:'Phantom',accent:'#d2b8ff',top:'#3d1a86',min:600e6,
+ {name:'Phantom',accent:'#d2b8ff',top:'#3d1a86',min:600e6,pct:1,
   shape:[[100,100,100,12,135,38,.20],[100,100,135,38,162,100,.44],[100,100,162,100,135,162,.69],[100,100,135,162,100,188,.28],[100,100,100,188,65,162,.53],[100,100,65,162,38,100,.77],[100,100,38,100,65,38,.36],[100,100,65,38,100,12,.61]],
   dots:[[83,307,3,-4],[97,189,3,-5],[167,171,6,-1],[252,276,3,0],[337,192,6,-5],[144,222,3,0],[202,299,3,-4],[260,179,3,0],[47,245,3,-2],[324,156,6,-2],[358,131,6,-4],[96,217,6,-4],[168,228,6,-5],[243,184,6,-4],[239,119,6,-1],[132,111,6,-4]]},
- {name:'Sovereign',accent:'#ffb0b8',top:'#7d0f2b',min:2.5e9,
+ {name:'Sovereign',accent:'#ffb0b8',top:'#7d0f2b',min:2.5e9,pct:0.5,
   shape:[[100,100,100,12,129,29,.20],[100,100,129,29,159,73,.40],[100,100,159,73,148,127,.59],[100,100,148,127,136,171,.79],[100,100,136,171,100,188,.33],[100,100,100,188,64,171,.53],[100,100,64,171,52,127,.72],[100,100,52,127,41,73,.27],[100,100,41,73,71,29,.46],[100,100,71,29,100,12,.66]],
   dots:[[291,221,3,0],[263,324,6,-4],[204,337,3,0],[331,358,6,0],[155,121,3,-5],[292,346,3,-3],[325,122,3,-3],[91,153,6,-1],[40,244,6,0],[343,139,6,-1],[159,358,6,0],[210,166,3,0],[303,337,3,-1],[152,312,6,-1],[33,234,6,0],[168,173,6,-4]]},
 ];
@@ -337,9 +337,7 @@ function drawRank(time){
  const ex=W/2, ey=(pad+26*S+pillTop)/2;
  rx.drawImage(emblemLayer(S,tier),ex-170*S,ey-170*S);
 
- const delta=prev>0?Math.round((week-prev)/prev*100):null;
- const pill=delta===null?'first week':delta===0?'no change vs last week'
-  :`${delta>0?'\u2191':'\u2193'} ${Math.abs(delta)}% vs last week`;
+ const pill=`Top ${tier.pct}% worldwide`;
  rx.font=`600 ${16*S}px ${RANK_FONT}`;
  const pw=rx.measureText(pill).width+32*S;
  rx.fillStyle='rgba(255,255,255,.14)';path(rx,pad,pillTop,pw,pillH,pillH/2);rx.fill();
@@ -367,7 +365,7 @@ function paintRankUi(){
  const dot=document.getElementById('rankdot');if(dot)dot.style.background=tier.accent;
  const now=document.getElementById('ranknow');if(now)now.textContent=ROMAN[tierIndex(tier)]+' \u00b7 '+tier.name;
  const hint=document.getElementById('rankhint');
- if(hint)hint.textContent=(data&&data.length?fmt(week)+' tokens in the last 7 days':'reading history...');
+ if(hint)hint.textContent=(data&&data.length?fmt(week)+' tokens this week \u00b7 top '+tier.pct+'% worldwide':'reading history...');
 }
 
 
@@ -403,7 +401,7 @@ const ladder=document.getElementById('ladder');
 if(ladder)ladder.innerHTML=TIERS.map((t,i)=>{
  const next=TIERS[i+1];
  const range=t.min===0?`under ${compact(next.min)}`:next?`${compact(t.min)} \u2013 ${compact(next.min)}`:`${compact(t.min)}+`;
- return `<li><b>${ROMAN[i]}</b><span>${t.name}</span><em>${range}</em></li>`;
+ return `<li><b>${ROMAN[i]}</b><span>${t.name}</span><em>${range} \u00b7 top ${t.pct}%</em></li>`;
 }).join('');
 
 const ttl=document.getElementById('ttl'),ttl2=document.getElementById('ttl2');

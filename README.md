@@ -8,9 +8,8 @@ leaves the machine.
 
 ## Install
 
-Grab the installer from [Releases](https://github.com/qa5u/tokglass/releases/latest):
-
-**TokGlass_2.1.0_x64-setup.exe**
+Grab the latest setup from [Releases](https://github.com/qa5u/tokglass/releases/latest)
+(`TokGlass_*_x64-setup.exe`).
 
 Run it. It installs for your user only, so Windows won't ask for admin rights,
 and adds TokGlass to the Start menu and your desktop. The first launch imports
