@@ -48,7 +48,7 @@ pub struct App {
     pub update: Mutex<crate::update::State>,
 }
 
-pub const VERSION: &str = "2.1.2";
+pub const VERSION: &str = "2.1.3";
 
 impl App {
     pub fn new(store: Store, pricing: Pricing, settings: Settings) -> Self {
