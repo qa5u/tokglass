@@ -90,4 +90,6 @@ gh release create $tag $setup --title "TokGlass $Version" --notes-file $NotesFil
 if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }
 
 Write-Host "`nPublished $tag" -ForegroundColor Green
-gh release view $tag --json tagName,isLatest,assets --jq '"  tag: \(.tagName)  latest: \(.isLatest)  assets: \(.assets | map(.name) | join(", "))"'
+$check = gh release view $tag --json tagName,isDraft,isPrerelease,assets | ConvertFrom-Json
+"  tag: $($check.tagName)  draft: $($check.isDraft)  pre: $($check.isPrerelease)"
+$check.assets | ForEach-Object { "  asset: $($_.name) $([math]::Round($_.size / 1MB, 2)) MB" }
