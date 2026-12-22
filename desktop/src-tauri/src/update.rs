@@ -222,6 +222,16 @@ pub fn refresh(app: &App) {
     }
 }
 
+/// The wait-and-open script handed to cmd.exe. Kept deliberately dull: the
+/// installer path is the only quoted thing, so there is nothing for cmd to
+/// re-interpret.
+fn launcher_script(path: &std::path::Path) -> String {
+    format!(
+        "@echo off\r\ntimeout /t 2 /nobreak >nul\r\nstart \"\" \"{}\"\r\n",
+        path.display()
+    )
+}
+
 /// Launch the downloaded installer and quit so it can replace the running exe.
 pub fn install(app: &App) -> Result<(), String> {
     let path = {
@@ -237,11 +247,18 @@ pub fn install(app: &App) -> Result<(), String> {
         return Err("The downloaded installer is missing.".into());
     }
 
-    // Give the app a moment to close before the installer starts, so Windows can
-    // replace the exe. The installer is interactive: no silent binary execution.
-    let command = format!("timeout /t 2 /nobreak >nul & start \"\" \"{}\"", path.display());
+    // cmd.exe mangles a quoted compound command: "timeout ... & start "" "C:\..."
+    // arrives with its quotes collapsed and Windows goes looking for "\\". Write
+    // the wait-and-open step to a small script and run that instead, so the only
+    // thing cmd ever sees is a plain path.
+    let script = std::env::temp_dir().join("TokGlass-update.cmd");
+    let body = launcher_script(&path);
+    if let Err(e) = std::fs::write(&script, body) {
+        return Err(format!("Could not write the update launcher: {e}"));
+    }
+
     let mut cmd = Command::new("cmd.exe");
-    cmd.args(["/C", &command]);
+    cmd.arg("/C").arg(&script);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -258,12 +275,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn versions_compare_semantically() {
-        assert!(is_newer("v2.1.0", "2.0.0"));
+    fn versions_compare_semantically() {        assert!(is_newer("v2.1.0", "2.0.0"));
         assert!(is_newer("2.10.0", "2.9.9"));
         assert!(!is_newer("2.0.0", "2.0.0"));
         assert!(!is_newer("2.0.0", "2.1.0"));
         assert!(!is_newer("nonsense", "2.0.0"));
+    }
+
+    #[test]
+    fn launcher_script_quotes_only_the_path() {
+        let script = launcher_script(std::path::Path::new(
+            r"C:\Users\hi\AppData\Local\Temp\TokGlass-2.1.5-setup.exe",
+        ));
+        assert!(script.contains(r#"start "" "C:\Users\hi\AppData\Local\Temp\TokGlass-2.1.5-setup.exe""#));
+        // Two pairs of quotes: the empty window title and the path. Any more and
+        // cmd starts folding them together again.
+        assert_eq!(script.matches('"').count(), 4);
     }
 
     #[test]
