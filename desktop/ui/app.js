@@ -1638,8 +1638,8 @@ function legacyPage(main, which) {
     <div class="frame-page">
       <div class="frame-note">
         <span>${isRank
-          ? "The rank card, now with a worldwide percentile. PNG, GIF and MP4 exports."
-          : "The original video maker, unchanged: date range, background, PNG, GIF and MP4."}</span>
+          ? "Rank card with a worldwide percentile. PNG, GIF and MP4, with square corners for WhatsApp."
+          : "The video maker: date range, background, PNG, GIF and MP4, with square corners for WhatsApp."}</span>
         <span class="flex gap-6">
           <button class="btn sm ghost" id="frameReload">${icon("refresh", 12)} Reload</button>
           <a class="btn sm ghost" href="/legacy/card" target="_blank" rel="noreferrer">

@@ -46,7 +46,8 @@ update.
 - An overview of today, this month and where the spend is going
 - A calendar where each day turns greener the more tokens you spent
 - Analytics, sessions, models, projects and per-agent detection status
-- A rank card with a for-fun worldwide percentile, exported as PNG, GIF or MP4
+- A rank card with a for-fun worldwide percentile, exported as PNG, GIF or MP4,
+  with a square-corner option for WhatsApp
 - A video maker for the animated usage card
 - Your own window background: colour, image, GIF or video
 - One running instance, a tray icon, start with Windows, and automatic rescans

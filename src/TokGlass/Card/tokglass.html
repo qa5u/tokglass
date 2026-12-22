@@ -55,6 +55,9 @@ aside{border-left:1px solid var(--line);background:var(--panel);padding:20px 18p
 .grp{display:flex;flex-direction:column;gap:8px}
 .lbl{font:12px var(--mono);color:var(--dim)}
 .hint{font:11.5px var(--mono);color:var(--dim);line-height:1.4}
+.chk{display:flex;align-items:center;gap:8px;font:12.5px var(--sans);color:var(--fg);cursor:pointer;line-height:1.2}
+.chk input{width:15px;height:15px;margin:0;accent-color:var(--green);cursor:pointer}
+.chk input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 button,.file{font:inherit;font-size:13px;color:var(--fg);background:#0f0f16;border:1px solid var(--line2);border-radius:7px;padding:7px 11px;cursor:pointer;line-height:1.1}
 button:hover,.file:hover{border-color:#3b3b4d;background:#15151f}
@@ -130,6 +133,10 @@ button:focus-visible,.file:focus-within,input:focus-visible{outline:2px solid va
       <div class="row"><button id="p">Pause</button><button id="r">Replay</button></div>
     </div>
     <div class="grp">
+      <label class="chk"><input type="checkbox" id="sq1"> Square corners</label>
+      <span class="hint">No transparent corners. Pick this for WhatsApp, which paints its own background behind them.</span>
+    </div>
+    <div class="grp">
       <button id="x" class="primary">Export MP4</button>
       <span class="hint">1600 x 900, 60 fps, 7 seconds</span>
     </div>
@@ -162,6 +169,8 @@ button:focus-visible,.file:focus-within,input:focus-visible{outline:2px solid va
           <button id="rankmp4" class="primary grow">MP4</button>
         </div>
         <span class="hint">PNG is the still at 800 x 1040. GIF and MP4 loop the halo, sparks and light sweep over 6 seconds.</span>
+        <label class="chk"><input type="checkbox" id="sq2"> Square corners</label>
+        <span class="hint">No transparent corners, for WhatsApp and anywhere else that adds a background.</span>
         <div class="progwrap" id="rprogwrap" hidden>
           <div class="prog" id="rprog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Rank export progress"><i></i></div>
           <span class="proglbl" id="rproglbl" aria-live="polite"></span>
@@ -174,6 +183,10 @@ button:focus-visible,.file:focus-within,input:focus-visible{outline:2px solid va
 const c=document.getElementById('c'),s=document.getElementById('s'),pb=document.getElementById('p');
 const DUR=7,END=Date.UTC(2026,11,21);
 let n=7,t=0,play=true,last=null,days=[],title='mar';
+// Square corners: the card fills its rectangle completely instead of clipping
+// rounded corners. Apps like WhatsApp paint a background behind transparency,
+// which is what makes rounded exports look wrong there.
+let square=false;
 let data=null,media=null,dirty=true,exporting=false,animImg=false;
 // one point per calendar day ending on the newest date; missing days count as 0
 function make(){const by={};for(const e of data)by[e.date]=(by[e.date]||0)+(+e.tokens||0);
@@ -184,10 +197,11 @@ const fmt=v=>v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?
 const day=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
 const x=c.getContext('2d');
 const path=(g,X,Y,W,H,r)=>{g.beginPath();g.roundRect(X,Y,W,H,Math.max(0,Math.min(r,W/2,H/2)))};
+const cr=r=>square?0:r;
 function box(X,Y,W,H,r,f){path(x,X,Y,W,H,r);x.fillStyle=f;x.fill()}
 function txt(str,X,Y,size,col,weight=400,al='left'){x.font=`${weight} ${size}px Sora,system-ui,sans-serif`;x.fillStyle=col;x.textAlign=al;x.fillText(str,X,Y)}
 function draw(t){
- x.clearRect(0,0,1600,900);box(0,0,1600,900,52,'#4d63ff');
+ x.clearRect(0,0,1600,900);box(0,0,1600,900,cr(52),'#4d63ff');
  const a=out(t/.7),W=600+912*a,H=300+460*a,X=800-W/2,Y=410-H/2;
  x.save();path(x,X,Y,W,H,64);x.clip();
  if(media){const mw=media.videoWidth||media.naturalWidth,mh=media.videoHeight||media.naturalHeight;
@@ -301,8 +315,8 @@ function drawRank(time){
  const g=rx.createLinearGradient(cx-dx*L/2,cy-dy*L/2,cx+dx*L/2,cy+dy*L/2);
  g.addColorStop(0,tier.top);g.addColorStop(.72,'#0b0b0f');g.addColorStop(1,'#0b0b0f');
 
- rx.save();path(rx,0,0,W,H,44*S);rx.clip();rx.fillStyle=g;rx.fillRect(0,0,W,H);
- path(rx,.5*S,.5*S,W-S,H-S,44*S);rx.strokeStyle='rgba(255,255,255,.10)';rx.lineWidth=S;rx.stroke();
+ rx.save();path(rx,0,0,W,H,cr(44*S));rx.clip();rx.fillStyle=g;rx.fillRect(0,0,W,H);
+ path(rx,.5*S,.5*S,W-S,H-S,cr(44*S));rx.strokeStyle='rgba(255,255,255,.10)';rx.lineWidth=S;rx.stroke();
 
  const halo=haloLayer(S,tier.accent);
  rx.save();
@@ -416,6 +430,19 @@ ttl.oninput=e=>setTitle(e.target.value);
 if(ttl2)ttl2.oninput=e=>setTitle(e.target.value);
 try{const saved=localStorage.getItem('tokglass.title');if(saved!==null)setTitle(saved)}catch(err){}
 if(ttl2)ttl2.value=title;
+
+// ---- square corners toggle (shared by both tabs, remembered) ----
+const sqBoxes=[document.getElementById('sq1'),document.getElementById('sq2')].filter(Boolean);
+function setSquare(on,save=true){
+ square=!!on;
+ sqBoxes.forEach(b=>{b.checked=square});
+ if(save){try{localStorage.setItem('tokglass.square',square?'1':'0')}catch(err){}}
+ dirty=true;
+ if(!days.length)return;
+ if(rankActive())drawRank();else draw(t);
+}
+sqBoxes.forEach(b=>{b.onchange=()=>setSquare(b.checked)});
+try{if(localStorage.getItem('tokglass.square')==='1')setSquare(true,false)}catch(err){}
 
 document.getElementById('rankpng').onclick=()=>{
  drawRank(.2);
