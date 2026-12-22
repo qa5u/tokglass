@@ -2148,23 +2148,24 @@ function initWindowControls() {
     minimize: () => post("/api/v1/window?action=minimize"),
     maximize: () => post("/api/v1/window?action=maximize"),
     close: () => post("/api/v1/window?action=close"),
-    drag: () => fetch("/api/v1/window?action=drag", { method: "POST" }),
+    drag: () => fetch("/api/v1/window?action=drag", { method: "POST" }).catch(() => {}),
   };
   $("#winMin").onclick = chrome.minimize;
   $("#winMax").onclick = chrome.maximize;
   $("#winClose").onclick = chrome.close;
 
   const bar = $(".titlebar");
-  // Inside the Tauri shell the webview handles dragging from data-tauri-drag-region;
-  // in a plain browser we fall back to the loopback API.
-  const native = Boolean(window.__TAURI_INTERNALS__);
-  if (!native) {
-    bar.addEventListener("mousedown", (event) => {
-      if (event.button !== 0) return;
-      if (event.target.closest(".winbtn")) return;
-      chrome.drag();
-    });
-  }
+  // Drag from the loopback API in every case. The declarative
+  // data-tauri-drag-region attribute only reacts when the element under the
+  // cursor is the one carrying it, so children (wordmark, status, logo) silently
+  // swallowed the drag. One explicit handler covers the whole bar.
+  bar.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    if (event.target.closest(".winbtn")) return;
+    if (event.target.closest("a, input, textarea, select, button")) return;
+    event.preventDefault();
+    chrome.drag();
+  });
   bar.addEventListener("dblclick", (event) => {
     if (event.target.closest(".winbtn")) return;
     chrome.maximize();
