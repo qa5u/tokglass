@@ -31,6 +31,8 @@ const P = {
   arrowUp: '<path d="M12 19V5"/><path d="M6.5 10.5L12 5l5.5 5.5"/>',
   arrowDown: '<path d="M12 5v14"/><path d="M17.5 13.5L12 19l-5.5-5.5"/>',
   filter: '<path d="M4 6.5h16"/><path d="M7 12h10"/><path d="M10 17.5h4"/>',
+  widgets: '<rect x="3.5" y="3.5" width="10" height="10" rx="2.6"/><rect x="15.5" y="3.5" width="5" height="5" rx="1.5"/><rect x="3.5" y="15.5" width="5" height="5" rx="1.5"/><rect x="15.5" y="15.5" width="5" height="5" rx="1.5"/>',
+  move: '<path d="M12 4v16M4 12h16"/><path d="M9 7l3-3 3 3M9 17l3 3 3-3M7 9l-3 3 3 3M17 9l3 3-3 3"/>',
   // agent glyphs
   cube: '<path d="M12 3.2l7.2 4v9.6l-7.2 4-7.2-4V7.2z"/><path d="M4.8 7.2l7.2 4 7.2-4"/><path d="M12 11.2v9.6"/>',
   asterisk: '<path d="M12 4v16"/><path d="M5.1 8l13.8 8"/><path d="M18.9 8L5.1 16"/>',

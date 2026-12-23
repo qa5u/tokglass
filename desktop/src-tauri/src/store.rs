@@ -728,7 +728,8 @@ mod tests {
 
     #[test]
     fn upsert_is_idempotent_and_updates_in_place() {
-        let (store, path) = temp_store();
+        // The path is only here to keep the temp directory alive for the test.
+        let (store, _path) = temp_store();
         let first = row("opencode:1", "opencode", "ses_a", "claude-sonnet-4-5", "2026-01-02", 10, 5, 0, 0.1);
         assert_eq!(store.upsert(&[first.clone()]), 1);
         assert_eq!(store.upsert(&[first.clone()]), 1);

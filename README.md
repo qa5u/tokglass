@@ -43,10 +43,12 @@ update.
 
 **What you get**
 
-- An overview of today, this month and where the spend is going
+- An overview of today, this month and where the spend is going, with an Arrange
+  mode that lets you drag the blocks (and the four stat cards) into your own order
 - A calendar where each day turns greener the more tokens you spent
-- Floating widgets you can pin above other windows: today, month, rank, trend,
-  models and a month grid, each draggable and remembered
+- Floating widgets with their own tab: today, month, rank, trend, models and a
+  month grid, previewed live, switched on individually or all at once, each
+  draggable and remembered
 - Analytics, sessions, models, projects and per-agent detection status
 - A rank card with a for-fun worldwide percentile, exported as PNG, GIF or MP4,
   with a square-corner option for WhatsApp

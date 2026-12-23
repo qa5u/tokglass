@@ -66,6 +66,30 @@ function placeTip(tip, canvas, x, y) {
   tip.style.top = `${Math.max(4, Math.min(hostBox.height - 12, top))}px`;
 }
 
+/** Charts draw themselves in once, then repaint instantly on resize or hover. */
+const reducedMotion = () =>
+  (document.body && document.body.classList.contains("reduce-motion")) ||
+  (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+function drawIn(canvas, paint, setProgress) {
+  if (canvas.__tgSeen || reducedMotion()) {
+    canvas.__tgSeen = true;
+    setProgress(1);
+    return;
+  }
+  canvas.__tgSeen = true;
+  const started = performance.now();
+  const step = (now) => {
+    const p = Math.min(1, (now - started) / 700);
+    setProgress(1 - Math.pow(1 - p, 3));
+    paint();
+    if (p < 1) requestAnimationFrame(step);
+  };
+  setProgress(0);
+  paint();
+  requestAnimationFrame(step);
+}
+
 /** Smooth area chart with hover crosshair. */
 export function areaChart(canvas, points, opts = {}) {
   const tip = opts.tip;
@@ -79,6 +103,7 @@ export function areaChart(canvas, points, opts = {}) {
   const max = Math.max(...values, 1);
   let hover = -1;
   let geom = null;
+  let reveal = 1;
 
   const paint = () => {
     if (!canvas.clientWidth || !canvas.clientHeight) return;
@@ -107,6 +132,13 @@ export function areaChart(canvas, points, opts = {}) {
       }
     };
 
+    ctx.save();
+    if (reveal < 1) {
+      ctx.beginPath();
+      ctx.rect(0, 0, Math.max(1, w * reveal), h);
+      ctx.clip();
+    }
+
     trace();
     ctx.lineTo(x(n - 1), h - padB);
     ctx.lineTo(x(0), h - padB);
@@ -119,6 +151,7 @@ export function areaChart(canvas, points, opts = {}) {
     ctx.lineWidth = 1.8;
     ctx.lineJoin = "round";
     ctx.stroke();
+    ctx.restore();
 
     if (opts.labels) {
       ctx.fillStyle = "rgba(237,236,245,0.34)";
@@ -172,6 +205,9 @@ export function areaChart(canvas, points, opts = {}) {
     };
   }
 
+  drawIn(canvas, paint, (p) => {
+    reveal = p;
+  });
   autoRedraw(canvas, paint);
 }
 
@@ -186,6 +222,7 @@ export function barChart(canvas, points, opts = {}) {
   const values = points.map((p) => p.value);
   const max = Math.max(...values, 1);
   let geom = null;
+  let reveal = 1;
 
   const paint = () => {
     if (!canvas.clientWidth || !canvas.clientHeight) return;
@@ -194,10 +231,11 @@ export function barChart(canvas, points, opts = {}) {
     const gap = n > 20 ? 1.2 : 3;
     const bw = Math.max(1.5, (w - gap * (n - 1)) / n);
     const base = h - padB;
+    const grow = reveal < 1 ? Math.max(0, reveal) : 1;
     geom = { w, h, gap, bw, base, innerH, ctx };
 
     points.forEach((point, i) => {
-      const bh = Math.max(point.value > 0 ? 1.6 : 0, (point.value / max) * innerH);
+      const bh = point.value > 0 ? Math.max(1.6, (point.value / max) * innerH) * grow : 0;
       const bx = i * (bw + gap);
       const highlight = opts.active === i;
       const grad = ctx.createLinearGradient(0, base - bh, 0, base);
@@ -253,6 +291,9 @@ export function barChart(canvas, points, opts = {}) {
     };
   }
 
+  drawIn(canvas, paint, (p) => {
+    reveal = p;
+  });
   autoRedraw(canvas, paint);
 }
 

@@ -146,6 +146,7 @@ const NAV = [
     label: "Main",
     items: [
       { id: "overview", label: "Overview", icon: "overview" },
+      { id: "widgets", label: "Widgets", icon: "widgets" },
       { id: "calendar", label: "Calendar", icon: "calendar" },
       { id: "analytics", label: "Analytics", icon: "analytics" },
       { id: "sessions", label: "Sessions", icon: "sessions" },
@@ -259,6 +260,7 @@ let routeMap = null;
 function routes() {
   routeMap ??= {
     overview: pageOverview,
+    widgets: pageWidgets,
     calendar: pageCalendar,
     analytics: pageAnalytics,
     sessions: pageSessions,
@@ -279,6 +281,7 @@ async function render() {
   // node instead of replacing whatever the user is looking at.
   const previous = $("#main");
   const main = previous.cloneNode(false);
+  main.classList.remove("arranging", "page-in");
   previous.replaceWith(main);
 
   const route = (location.hash.replace(/^#\/?/, "") || "overview").split("?")[0];
@@ -308,7 +311,9 @@ let softRefreshing = false;
 // canvas page, or while the window is in the tray.
 async function softRefresh() {
   if (softRefreshing || nativeHidden || document.hidden) return;
-  if (["settings", "rank", "video"].includes(state.route)) return;
+  if (["settings", "rank", "video", "widgets"].includes(state.route)) return;
+  if (document.body.classList.contains("is-dragging") || $("#main")?.classList.contains("arranging"))
+    return;
   if (document.querySelector(".drawer.on")) return;
   const active = document.activeElement;
   if (active && active.closest("input, select, textarea, [contenteditable='true']")) return;
@@ -323,15 +328,17 @@ async function softRefresh() {
   }
 }
 
-/** Drag the big blocks of a page into the order you like. The order is kept per
- *  page in localStorage, and every block keeps its own drag affordance. */
-function makeSortable(container, key, selector) {
+/** Move a page's blocks with the pointer. A press that does not travel is still
+ *  an ordinary click; once it travels a few pixels the block lifts and follows
+ *  the pointer, swapping places as it crosses each block's midpoint. The order
+ *  is kept per page in localStorage. */
+function makeSortable(container, key, selector, axis = "y") {
   if (!container) return;
   const items = [...container.children].filter((el) => el.matches && el.matches(selector));
   if (items.length < 2) return;
 
   const storeKey = `tokglass.order.${key}`;
-  let dragging = null;
+  let drag = null;
 
   const persist = () => {
     const order = [...container.children]
@@ -347,26 +354,6 @@ function makeSortable(container, key, selector) {
   items.forEach((el, index) => {
     el.dataset.sort = String(index);
     el.classList.add("sortable");
-    el.addEventListener("dragstart", (event) => {
-      dragging = el;
-      el.classList.add("dragging");
-      event.dataTransfer.effectAllowed = "move";
-      try {
-        event.dataTransfer.setData("text/plain", String(index));
-      } catch {}
-    });
-    el.addEventListener("dragend", () => {
-      el.classList.remove("dragging");
-      dragging = null;
-      persist();
-    });
-    el.addEventListener("dragover", (event) => {
-      if (!dragging || dragging === el) return;
-      event.preventDefault();
-      const box = el.getBoundingClientRect();
-      const after = event.clientY > box.top + box.height / 2;
-      container.insertBefore(dragging, after ? el.nextSibling : el);
-    });
   });
 
   try {
@@ -381,6 +368,78 @@ function makeSortable(container, key, selector) {
   } catch {
     /* ignore a stale layout */
   }
+
+  // The block a press belongs to is the direct child of the container.
+  const blockAt = (node) => {
+    let el = node;
+    while (el && el.parentElement !== container) el = el.parentElement;
+    return el && el.matches?.(selector) ? el : null;
+  };
+
+  const onDown = (event) => {
+    if (drag || event.button !== 0) return;
+    // Rearranging is an explicit mode, so normal reading and text selection are
+    // never hijacked by a stray drag.
+    if (!container.closest(".arranging")) return;
+    if (event.target.closest("a, button, input, select, textarea, label, [data-no-drag]")) return;
+    const block = blockAt(event.target);
+    if (!block) return;
+    drag = { block, id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+    // A nested sortable (the stat row) handles its own drags; the page's blocks
+    // must not also start moving.
+    event.stopPropagation();
+    // Listen only while a press is live, so repeated renders never pile up
+    // window listeners that outlive their page.
+    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  };
+
+  const onMove = (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    if (!drag.moved) {
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) return;
+      drag.moved = true;
+      drag.block.classList.add("dragging");
+      document.body.classList.add("is-dragging");
+      try {
+        getSelection()?.removeAllRanges();
+      } catch {}
+      drag.block.setPointerCapture?.(event.pointerId);
+    }
+    const y = event.clientY;
+    const x = event.clientX;
+    const siblings = [...container.children].filter((el) => el !== drag.block && items.includes(el));
+    const before = siblings.find((el) => {
+      const box = el.getBoundingClientRect();
+      return axis === "x" ? x < box.left + box.width / 2 : y < box.top + box.height / 2;
+    });
+    if (before) {
+      if (drag.block.nextElementSibling !== before) container.insertBefore(drag.block, before);
+      return;
+    }
+    const last = siblings[siblings.length - 1];
+    if (last && drag.block.previousElementSibling !== last) container.appendChild(drag.block);
+  };
+
+  const onUp = (event) => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onUp);
+    if (!drag) return;
+    if (drag.moved) {
+      drag.block.classList.remove("dragging");
+      document.body.classList.remove("is-dragging");
+      try {
+        drag.block.releasePointerCapture?.(event.pointerId);
+      } catch {}
+      persist();
+      toast("Layout saved");
+    }
+    drag = null;
+  };
+
+  container.addEventListener("pointerdown", onDown);
 }
 
 function loadingState(main, cards = 4) {  main.innerHTML = `
@@ -550,14 +609,32 @@ function bindFilterBar(root) {
     };
 }
 
-function statCard({ label, value, suffix, iconName, delta, spark, foot }) {
-  return `<div class="surface card stat">
-    <div class="stat-label">${icon(iconName, 13)}<span>${label}</span></div>
-    <div class="stat-value">${value}${suffix ? `<small>${suffix}</small>` : ""}</div>
-    <div class="stat-foot">
-      <span class="muted" style="font-size:11.5px">${foot || ""}</span>
-      ${spark ? `<canvas class="spark" data-spark='${JSON.stringify(spark)}'></canvas>` : delta || ""}
+function statCard({
+  label,
+  value,
+  suffix,
+  iconName,
+  delta,
+  spark,
+  foot,
+  count,
+  countFmt = "tokens",
+  tint = "167,139,250",
+}) {
+  const animated = Number.isFinite(count) && count > 0;
+  return `<div class="surface card stat" style="--tint:${tint}">
+    <div class="stat-top">
+      <span class="stat-icon">${icon(iconName, 14)}</span>
+      <span class="stat-label">${label}</span>
     </div>
+    <div class="stat-value"${
+      animated ? ` data-count="${count}" data-fmt="${countFmt}"` : ""
+    }>${value}${suffix ? `<small>${suffix}</small>` : ""}</div>
+    <div class="stat-foot">
+      <span class="stat-note">${foot || ""}</span>
+      ${delta || ""}
+    </div>
+    ${spark ? `<canvas class="stat-spark" data-spark='${JSON.stringify(spark)}'></canvas>` : ""}
   </div>`;
 }
 
@@ -574,6 +651,81 @@ function mountSparklines(root) {
       /* ignore */
     }
   });
+}
+
+function prefersReducedMotion() {
+  return (
+    document.body.classList.contains("reduce-motion") ||
+    (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
+  );
+}
+
+/** Numbers count up once when a page arrives. It is the one piece of motion that
+ *  carries meaning: you watch the value settle instead of appearing finished. */
+function animateStats(root) {
+  if (prefersReducedMotion()) return;
+  $$("[data-count]", root).forEach((el) => {
+    const target = Number(el.dataset.count);
+    if (!Number.isFinite(target) || target <= 0) return;
+    const format = el.dataset.fmt === "money" ? money : compact;
+    const started = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - started) / 820);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = format(target * eased);
+      if (p < 1) requestAnimationFrame(step);
+      else el.textContent = format(target);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+/** A soft tint follows the pointer across the stat cards. The gradient is CSS;
+ *  this only sets two custom properties, one frame at a time. */
+function mountCardGlow(root) {
+  if (prefersReducedMotion()) return;
+  let frame = 0;
+  let last = null;
+  root.addEventListener("pointermove", (event) => {
+    const card = event.target.closest?.(".stat");
+    if (!card || !root.contains(card)) return;
+    last = { card, x: event.clientX, y: event.clientY };
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (!last) return;
+      const box = last.card.getBoundingClientRect();
+      last.card.style.setProperty("--mx", `${last.x - box.left}px`);
+      last.card.style.setProperty("--my", `${last.y - box.top}px`);
+    });
+  });
+  root.addEventListener("pointerleave", () => {
+    $$(".stat", root).forEach((card) => {
+      card.style.removeProperty("--mx");
+      card.style.removeProperty("--my");
+    });
+  });
+}
+
+/** The Arrange switch: it only unlocks dragging, so text stays selectable while
+ *  you read the dashboard. */
+function bindArrange(main) {
+  const btn = $("#arrangeBtn", main);
+  if (!btn) return;
+  const sync = () => {
+    const on = main.classList.contains("arranging");
+    btn.setAttribute("aria-pressed", String(on));
+    btn.classList.toggle("primary", on);
+    btn.classList.toggle("ghost", !on);
+    btn.innerHTML = on ? `${icon("check", 14)} Done` : `${icon("move", 14)} Arrange`;
+  };
+  btn.onclick = () => {
+    const on = !main.classList.contains("arranging");
+    main.classList.toggle("arranging", on);
+    sync();
+    toast(on ? "Drag any block to move it, then press Done." : "Layout saved");
+  };
+  sync();
 }
 
 function chartTipHost(wrapper) {
@@ -828,13 +980,21 @@ async function pageOverview(main) {
   main.innerHTML = `
     ${pageHead(
       "Overview",
-      range.range.label,
-      `${rangeSeg()}<button class="btn" id="scanNow">${icon("refresh", 14)} Scan now</button>`
+      `${range.range.label} · ${compact(totals.total)} tokens · ${money(totals.cost)} · ${full(
+        totals.messages
+      )} messages`,
+      `${rangeSeg()}<button class="btn ghost" id="arrangeBtn" aria-pressed="false">${icon(
+        "move",
+        14
+      )} Arrange</button><button class="btn" id="scanNow">${icon("refresh", 14)} Scan now</button>`
     )}
     <div class="grid grid-4">
       ${statCard({
         label: "Tokens today",
         value: compact(today.totals.total),
+        count: today.totals.total,
+        countFmt: "tokens",
+        tint: "167,139,250",
         iconName: "activity",
         delta: deltaPill(today.totals.total, today.prev.total),
         foot: `${full(today.totals.messages)} messages`,
@@ -843,6 +1003,9 @@ async function pageOverview(main) {
       ${statCard({
         label: "Cost today",
         value: money(today.totals.cost),
+        count: today.totals.cost,
+        countFmt: "money",
+        tint: "94,242,214",
         iconName: "cost",
         delta: deltaPill(today.totals.cost, today.prev.cost),
         foot: "API-equivalent",
@@ -850,6 +1013,9 @@ async function pageOverview(main) {
       ${statCard({
         label: "Tokens this month",
         value: compact(month.totals.total),
+        count: month.totals.total,
+        countFmt: "tokens",
+        tint: "91,140,255",
         iconName: "analytics",
         delta: deltaPill(month.totals.total, month.prev.total),
         foot: `${month.totals.active_days} active days`,
@@ -857,6 +1023,9 @@ async function pageOverview(main) {
       ${statCard({
         label: "Cost this month",
         value: money(month.totals.cost),
+        count: month.totals.cost,
+        countFmt: "money",
+        tint: "244,114,182",
         iconName: "cost",
         delta: deltaPill(month.totals.cost, month.prev.cost),
         foot: `${full(month.totals.sessions)} sessions`,
@@ -874,13 +1043,17 @@ async function pageOverview(main) {
         </div>
       </div>
       <div class="col">
-        <div class="surface card">
-          <div class="card-head"><div class="card-title"><b>Top model</b></div><div class="card-meta">${esc(
-            range.top_model ? "" : ""
-          )}</div></div>
+        <div class="surface card topmodel">
+          <div class="card-head"><div class="card-title"><b>Top model</b></div><div class="card-meta">${
+            range.top_model ? `${Math.round((range.top_model.total / Math.max(1, totals.total)) * 100)}% of range` : ""
+          }</div></div>
           ${
             range.top_model
-              ? `<div class="stat-value" style="font-size:20px">${esc(range.top_model.key || "unattributed")}</div>
+              ? `<div class="topmodel-name">${esc(range.top_model.key || "unattributed")}</div>
+                 <div class="topmodel-track"><i style="width:${Math.max(
+                   2,
+                   Math.round((range.top_model.total / Math.max(1, totals.total)) * 100)
+                 )}%"></i></div>
                  <div class="flex between center mt-10">
                    <span class="muted" style="font-size:12px">${compact(range.top_model.total)} tokens</span>
                    <span class="faint" style="font-size:12px">${money(range.top_model.cost)}</span>
@@ -912,7 +1085,7 @@ async function pageOverview(main) {
       <div class="card-head"><div class="card-title"><b>Recent activity</b></div><div class="card-meta">${recent.length} messages</div></div>
       ${
         recent.length
-          ? `<table class="table"><thead><tr>
+          ? `<div class="table-wrap"><table class="table"><thead><tr>
               <th>When</th><th>Agent</th><th>Model</th><th>Project</th>
               <th class="num">Tokens</th><th class="num">Cost</th>
             </tr></thead><tbody>
@@ -929,7 +1102,7 @@ async function pageOverview(main) {
                 </tr>`;
               })
               .join("")}
-            </tbody></table>`
+            </tbody></table></div>`
           : `<div class="empty"><p>No messages in this range.</p></div>`
       }
     </div>`;
@@ -937,8 +1110,13 @@ async function pageOverview(main) {
   bindRange(main);
   $("#scanNow")?.addEventListener("click", () => startScan(true));
   mountSparklines(main);
+  animateStats(main);
+  mountCardGlow(main);
+  bindArrange(main);
   // Everything below the title is yours to rearrange; the order is remembered.
-  makeSortable(main, "overview", ".grid, .surface, .col");
+  makeSortable(main, "overview", ".grid:not(.grid-4), .surface");
+  const statGrid = $(".grid.grid-4", main);
+  if (statGrid) makeSortable(statGrid, "overview-stats", ".stat", "x");
 
   requestAnimationFrame(() => {
     const days = range.days || [];
@@ -1740,6 +1918,249 @@ function legacyPage(main, which) {
 const pageRank = (main) => legacyPage(main, "rank");
 const pageVideo = (main) => legacyPage(main, "video");
 
+/* ----------------------------------------------------------------- widgets */
+
+const WIDGET_TIERS = [
+  { name: "Wanderer", min: 0, pct: 60, accent: "#c9ced9" },
+  { name: "Shade", min: 25e6, pct: 25, accent: "#8ff0de" },
+  { name: "Wraith", min: 150e6, pct: 10, accent: "#9cc8ff" },
+  { name: "Phantom", min: 600e6, pct: 1, accent: "#d2b8ff" },
+  { name: "Sovereign", min: 2.5e9, pct: 0.5, accent: "#ffb0b8" },
+];
+
+const WIDGET_COPY = {
+  today: { name: "Today", note: "Tokens and spend so far today." },
+  month: { name: "This month", note: "Month to date, with active days." },
+  rank: { name: "Rank", note: "Your tier and worldwide percentile." },
+  trend: { name: "14-day trend", note: "A sparkline of the last two weeks." },
+  models: { name: "Top models", note: "Where this month's tokens went." },
+  calendar: { name: "Month grid", note: "One square per day, greener with spend." },
+};
+
+/** A small, honest rendering of what each floating card shows. It uses the same
+ *  numbers the real widget windows fetch, so the page is a preview, not a mock. */
+function widgetPreview(id, data) {
+  if (!data) return `<div class="wprev-empty">Waiting for data…</div>`;
+  const today = data.today || {};
+  const month = data.month || {};
+
+  if (id === "today") {
+    const before = Number(data.yesterday?.tokens) || 0;
+    const now = Number(today.tokens) || 0;
+    const change = before > 0 ? Math.round(((now - before) / before) * 100) : null;
+    return `<div class="wprev">
+      <div class="wprev-big">${compact(now)}<span>tokens</span></div>
+      <div class="wprev-row">
+        <span>${money(today.cost)}</span><i></i><span>${full(today.messages)} msgs</span>
+        ${
+          change === null
+            ? ""
+            : `<em class="${change < 0 ? "down" : ""}">${change >= 0 ? "+" : ""}${change}%</em>`
+        }
+      </div>
+    </div>`;
+  }
+
+  if (id === "month") {
+    return `<div class="wprev">
+      <div class="wprev-big">${compact(month.tokens)}<span>tokens</span></div>
+      <div class="wprev-row">
+        <span>${money(month.cost)}</span><i></i><span>${full(month.active_days)} of ${full(
+      month.days
+    )} days active</span>
+      </div>
+      <div class="wprev-track"><i style="width:${Math.min(
+        100,
+        Math.round(((Number(month.active_days) || 0) / Math.max(1, Number(month.days) || 1)) * 100)
+      )}%"></i></div>
+    </div>`;
+  }
+
+  if (id === "rank") {
+    const week = Number(data.week?.tokens) || 0;
+    let index = 0;
+    WIDGET_TIERS.forEach((tier, i) => {
+      if (week >= tier.min) index = i;
+    });
+    const tier = WIDGET_TIERS[index];
+    const next = WIDGET_TIERS[index + 1];
+    const progress = next ? Math.min(1, (week - tier.min) / (next.min - tier.min)) : 1;
+    return `<div class="wprev">
+      <div class="wprev-rank" style="color:${tier.accent}">${tier.name}</div>
+      <div class="wprev-pill">Top ${tier.pct}% worldwide</div>
+      <div class="wprev-track" style="--tier:${tier.accent}"><i style="width:${(
+        progress * 100
+      ).toFixed(1)}%"></i></div>
+      <div class="wprev-row"><span>${compact(week)} this week</span>${
+        next ? `<i></i><span>${compact(Math.max(0, next.min - week))} to ${next.name}</span>` : ""
+      }</div>
+    </div>`;
+  }
+
+  if (id === "trend") {
+    const trend = data.trend || [];
+    const total = trend.reduce((sum, day) => sum + (Number(day.total) || 0), 0);
+    const values = trend.map((day) => Number(day.total) || 0);
+    return `<div class="wprev">
+      <div class="wprev-big">${compact(total)}<span>tokens</span></div>
+      <div class="wprev-row"><span>${money(
+        trend.reduce((sum, day) => sum + (Number(day.cost) || 0), 0)
+      )}</span><i></i><span>last ${values.length} days</span></div>
+      <canvas class="wprev-spark" data-spark='${JSON.stringify(values)}'></canvas>
+    </div>`;
+  }
+
+  if (id === "models") {
+    const models = (data.models || []).filter((m) => Number(m.tokens) > 0).slice(0, 3);
+    if (!models.length) return `<div class="wprev-empty">No model usage this month yet.</div>`;
+    const max = Math.max(...models.map((m) => Number(m.tokens) || 0), 1);
+    return `<div class="wprev">
+      ${models
+        .map((m) => {
+          const name = String(m.model || "unknown").split("/").pop();
+          return `<div class="wprev-bar">
+            <span>${esc(name.length > 16 ? `${name.slice(0, 15)}…` : name)}</span>
+            <b>${compact(m.tokens)}</b>
+            <span class="wprev-track"><i style="width:${((Number(m.tokens) / max) * 100).toFixed(
+              1
+            )}%"></i></span>
+          </div>`;
+        })
+        .join("")}
+    </div>`;
+  }
+
+  // calendar
+  const key = String(data.today?.day || "").slice(0, 7);
+  const [year, mon] = key.split("-").map(Number);
+  if (!year || !mon) return `<div class="wprev-empty">No calendar yet.</div>`;
+  const count = new Date(year, mon, 0).getDate();
+  const firstDow = new Date(year, mon - 1, 1).getDay();
+  const byDay = new Map((data.month_days || []).map((d) => [d.day, Number(d.total) || 0]));
+  const max = Math.max(1, ...[...byDay.values()]);
+  const cells = [];
+  for (let i = 0; i < firstDow; i += 1) cells.push(`<i class="pad"></i>`);
+  for (let day = 1; day <= count; day += 1) {
+    const iso = `${key}-${String(day).padStart(2, "0")}`;
+    const tokens = byDay.get(iso) || 0;
+    const heat = tokens > 0 ? 0.22 + 0.78 * Math.sqrt(tokens / max) : 0;
+    const isToday = iso === data.today?.day;
+    cells.push(
+      `<i style="--heat:${heat.toFixed(2)}"${tokens ? ' class="on"' : ""}${
+        isToday ? ' data-today="1"' : ""
+      }></i>`
+    );
+  }
+  return `<div class="wprev wprev-cal">
+    <div class="wprev-heat">${cells.join("")}</div>
+    <div class="wprev-cal-meta">
+      <div class="wprev-cal-label">${esc(month.label || key)}</div>
+      <div class="wprev-row">${compact(month.tokens)} tokens</div>
+      <div class="wprev-row">${full(month.active_days)} active days</div>
+    </div>
+  </div>`;
+}
+
+async function pageWidgets(main) {
+  main.innerHTML = `${pageHead(
+    "Widgets",
+    "Small cards that stay above every other window. Turn one on, drag it anywhere, and close it with the × on the card.",
+    `<button class="btn" id="widgetsAll">${icon("widgets", 14)} Show all</button>
+     <button class="btn ghost" id="widgetsNone">Hide all</button>`
+  )}<div class="widget-page-grid mt-10" id="widgetGrid">${Array.from({ length: 6 })
+    .map(() => `<div class="widget-tile is-loading"></div>`)
+    .join("")}</div>`;
+
+  const host = $("#widgetGrid", main);
+  let widgets = [];
+  let data = null;
+
+  try {
+    const [list, payload] = await Promise.all([api("/api/v1/widgets"), api("/api/v1/widget/data")]);
+    widgets = list.widgets || [];
+    data = payload;
+  } catch {
+    host.innerHTML = `<div class="surface card"><div class="empty"><p>Widgets are unavailable in this build.</p></div></div>`;
+    [$("#widgetsAll", main), $("#widgetsNone", main)].forEach((b) => {
+      if (b) b.disabled = true;
+    });
+    return;
+  }
+
+  let quiet = false;
+  const tileFor = (id) => host.querySelector(`[data-widget-tile="${id}"]`);
+
+  const setEnabled = async (id, on) => {
+    const item = widgets.find((w) => w.id === id);
+    if (!item) return;
+    const tile = tileFor(id);
+    const sw = tile?.querySelector(".switch");
+    sw?.setAttribute("aria-checked", String(on));
+    tile?.classList.toggle("on", on);
+    try {
+      await post(`/api/v1/widget?action=${on ? "open" : "close"}&id=${encodeURIComponent(id)}`);
+      item.enabled = on;
+      if (!quiet) {
+        const copy = WIDGET_COPY[id] || { name: id };
+        toast(on ? `${copy.name} pinned on screen` : `${copy.name} closed`);
+      }
+    } catch (error) {
+      sw?.setAttribute("aria-checked", String(!on));
+      tile?.classList.toggle("on", !on);
+      toast(error.message || "The widget could not open", "warn");
+    }
+  };
+
+  host.innerHTML = widgets
+    .map((widget, index) => {
+      const copy = WIDGET_COPY[widget.id] || { name: widget.id, note: "" };
+      return `<article class="widget-tile${widget.enabled ? " on" : ""}" data-widget-tile="${widget.id}"
+        style="animation-delay:${Math.min(index * 40, 200)}ms">
+        <div class="widget-tile-preview">${widgetPreview(widget.id, data)}</div>
+        <div class="widget-tile-foot">
+          <div class="widget-tile-copy">
+            <div class="widget-tile-name">${esc(copy.name)}</div>
+            <div class="widget-tile-note">${esc(copy.note)}</div>
+            <div class="widget-tile-size">${Math.round(widget.width)} × ${Math.round(
+        widget.height
+      )} · floats above every window</div>
+          </div>
+          <button class="switch" role="switch" aria-checked="${
+            widget.enabled ? "true" : "false"
+          }" aria-label="${esc(copy.name)} widget"></button>
+        </div>
+      </article>`;
+    })
+    .join("");
+
+  host.querySelectorAll("[data-widget-tile]").forEach((tile) => {
+    const id = tile.dataset.widgetTile;
+    const sw = tile.querySelector(".switch");
+    sw.onclick = () => setEnabled(id, sw.getAttribute("aria-checked") !== "true");
+  });
+
+  mountSparklines(host);
+
+  const bulk = async (on) => {
+    const buttons = [$("#widgetsAll", main), $("#widgetsNone", main)].filter(Boolean);
+    buttons.forEach((b) => (b.disabled = true));
+    quiet = true;
+    try {
+      for (const item of [...widgets]) {
+        if (!!item.enabled === on) continue;
+        await setEnabled(item.id, on);
+      }
+      toast(on ? "All six widgets are on screen" : "Widgets closed");
+    } finally {
+      quiet = false;
+      buttons.forEach((b) => (b.disabled = false));
+    }
+  };
+
+  $("#widgetsAll", main).onclick = () => bulk(true);
+  $("#widgetsNone", main).onclick = () => bulk(false);
+}
+
 /* ---------------------------------------------------------------- settings */
 
 async function pageSettings(main) {
@@ -1815,22 +2236,6 @@ async function pageSettings(main) {
             "reduce_motion",
             settings.reduce_motion
           )}
-        </div>
-      </div>
-
-      <div class="surface card" id="widgetCard">
-        <div class="card-head">
-          <div class="card-title"><b>Widgets</b></div>
-          <div class="card-meta">Float on top of everything</div>
-        </div>
-        <div class="stack" style="gap:12px">
-          <div class="faint" style="font-size:11.5px">
-            Small cards that stay above other windows. Drag one anywhere; it comes back
-            in the same place next launch. Close it with the × on the card.
-          </div>
-          <div class="widget-grid" id="widgetGrid">
-            <div class="faint" style="font-size:12px">Loading widgets…</div>
-          </div>
         </div>
       </div>
 
@@ -2001,7 +2406,6 @@ async function pageSettings(main) {
   });
 
   initBackgroundSettings(main);
-  initWidgetSettings(main);
 
   $("#scanMinutes", main).onchange = async (e) => {
     await saveSetting({ auto_scan_minutes: Number(e.target.value) });
@@ -2104,59 +2508,6 @@ function settingRow(title, note, key, value) {
     <button class="switch" role="switch" aria-checked="${value ? "true" : "false"}"
       aria-label="${title}" data-toggle-setting="${key}"></button>
   </div>`;
-}
-
-const WIDGET_COPY = {
-  today: { name: "Today", note: "Tokens and spend so far today." },
-  month: { name: "This month", note: "Month to date, with active days." },
-  rank: { name: "Rank", note: "Tier and worldwide percentile." },
-  trend: { name: "14-day trend", note: "Sparkline of the last two weeks." },
-  models: { name: "Top models", note: "Where this month's tokens went." },
-  calendar: { name: "Month grid", note: "One square per day, greener with spend." },
-};
-
-async function initWidgetSettings(main) {
-  const grid = $("#widgetGrid", main);
-  if (!grid) return;
-
-  const paint = (list) => {
-    grid.innerHTML = list
-      .map((widget) => {
-        const copy = WIDGET_COPY[widget.id] || { name: widget.id, note: "" };
-        return `<div class="widget-chip">
-          <div class="widget-chip-copy">
-            <div class="widget-chip-name">${esc(copy.name)}</div>
-            <div class="widget-chip-note">${esc(copy.note)}</div>
-          </div>
-          <button class="switch" role="switch" aria-checked="${widget.enabled ? "true" : "false"}"
-            aria-label="${esc(copy.name)} widget" data-widget="${widget.id}"></button>
-        </div>`;
-      })
-      .join("");
-
-    grid.querySelectorAll("[data-widget]").forEach((button) => {
-      button.onclick = async () => {
-        const id = button.dataset.widget;
-        const next = button.getAttribute("aria-checked") !== "true";
-        const copy = WIDGET_COPY[id] || { name: id };
-        button.setAttribute("aria-checked", String(next));
-        try {
-          await post(`/api/v1/widget?action=${next ? "open" : "close"}&id=${encodeURIComponent(id)}`);
-          toast(next ? `${copy.name} widget pinned on screen` : `${copy.name} widget closed`);
-        } catch (error) {
-          button.setAttribute("aria-checked", String(!next));
-          toast(error.message || "The widget could not open", "warn");
-        }
-      };
-    });
-  };
-
-  try {
-    const payload = await api("/api/v1/widgets");
-    paint(payload.widgets || []);
-  } catch {
-    grid.innerHTML = `<div class="faint" style="font-size:12px">Widgets are unavailable in this build.</div>`;
-  }
 }
 
 function markBackgroundSettings(root, settings) {  const color = (settings.bg_color || "#0a0a0e").toLowerCase();
