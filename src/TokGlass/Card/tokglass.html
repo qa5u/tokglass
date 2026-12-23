@@ -11,141 +11,331 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#08080c;--panel:#0c0c12;--line:#1c1c26;--line2:#2a2a38;
-  --fg:#ecedf5;--mut:#8b8b9c;--dim:#5c5c6c;
-  --blue:#4d63ff;--green:#22e07a;
-  --mono:ui-monospace,SFMono-Regular,"Cascadia Mono",Menlo,monospace;
+  --bg:#0a0a0e;--panel:rgba(19,19,26,.88);--line:rgba(255,255,255,.075);--line-soft:rgba(255,255,255,.045);
+  --fg:#edecf5;--mut:rgba(237,236,245,.58);--dim:rgba(237,236,245,.36);
+  --violet:#a78bfa;--blue:#5b8cff;--mint:#5ef2d6;--green:#4ade80;
+  --r-lg:22px;--r-md:14px;--r-sm:10px;
+  --ease:cubic-bezier(.22,1,.36,1);--ease-soft:cubic-bezier(.4,0,.2,1);
+  --font:"Segoe UI Variable Display","Segoe UI",ui-sans-serif,-apple-system,system-ui,sans-serif;
+  --mono:"Cascadia Mono","Consolas",ui-monospace,monospace;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 Sora,system-ui,sans-serif;display:flex;flex-direction:column;min-height:100%}
-.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600}
-.brand i{width:9px;height:9px;border-radius:2px;background:var(--green);display:block}
-.status{font:12px var(--mono);color:var(--mut);text-align:right;min-height:15px}
-.tabs{display:flex;gap:2px;padding:3px;border:1px solid var(--line2);border-radius:9px;background:#0a0a10}
-.tabs button{font:inherit;font-size:13px;color:var(--mut);background:transparent;border:0;border-radius:6px;padding:6px 15px;line-height:1.1;cursor:pointer}
-.tabs button:hover{background:#14141d;color:var(--fg);border-color:transparent}
-.tabs button[aria-selected=true]{background:#1c1c27;color:#fff}
-.tabs button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-main{flex:1;display:flex;flex-direction:column;min-height:0}
-.pane{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 296px;min-height:0}
+body{
+  margin:0;background:
+    radial-gradient(120% 80% at 50% -10%,rgba(91,140,255,.055),transparent 60%),
+    var(--bg);
+  color:var(--fg);font:13px/1.45 var(--font);
+  display:flex;flex-direction:column;min-height:100%;
+  -webkit-font-smoothing:antialiased;
+}
+button,input,select{font-family:var(--font)}
+
+/* ----------------------------------------------------------------- header */
+.top{
+  display:flex;align-items:center;gap:14px;flex:none;height:56px;padding:0 16px;
+  border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(16,16,23,.94),rgba(11,11,16,.88));
+}
+.tabs{
+  display:inline-flex;gap:2px;padding:3px;border-radius:12px;
+  border:1px solid var(--line);background:rgba(255,255,255,.045);
+}
+.tabs button{
+  height:28px;padding:0 15px;border:0;border-radius:9px;background:transparent;
+  color:var(--mut);font:500 12.5px var(--font);line-height:1.1;cursor:pointer;
+  transition:color 200ms var(--ease-soft),background 200ms var(--ease-soft),box-shadow 220ms var(--ease);
+}
+.tabs button:hover{background:rgba(255,255,255,.06);color:var(--fg)}
+.tabs button[aria-selected=true]{
+  background:linear-gradient(180deg,rgba(167,139,250,.26),rgba(167,139,250,.12));
+  color:#f5f2ff;
+  box-shadow:inset 0 0 0 1px rgba(167,139,250,.36),inset 0 1px 0 rgba(255,255,255,.09);
+}
+.status{
+  flex:1;min-width:0;text-align:right;font:11.5px var(--mono);color:var(--dim);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+
+/* ------------------------------------------------------------------ shell */
+main{flex:1;display:flex;flex-direction:column;min-height:0;padding:14px}
+.pane{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 324px;gap:14px;min-height:0}
 .pane[hidden]{display:none}
-.stage{padding:24px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.pane:not([hidden]){animation:paneIn 360ms var(--ease) both}
+@keyframes paneIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+
+.stage{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;padding:1px}
 .rankstage{justify-content:center}
-canvas{width:100%;max-width:980px;aspect-ratio:16/9;display:block;border-radius:12px;background:#000}
-#rankc{width:100%;max-width:400px;aspect-ratio:400/520;height:auto;align-self:center;background:transparent;border-radius:0}
-.progwrap{display:flex;flex-direction:column;gap:6px;max-width:980px}
-.prog{height:4px;border-radius:99px;background:var(--line);overflow:hidden}
-.prog i{display:block;height:100%;width:0;background:var(--green);border-radius:99px;transition:width .12s linear}
+
+.preview{
+  position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;
+  padding:14px;border-radius:var(--r-lg);border:1px solid var(--line);overflow:hidden;
+  background:
+    radial-gradient(110% 90% at 50% 0%,rgba(91,140,255,.07),transparent 62%),
+    linear-gradient(180deg,rgba(18,18,25,.7),rgba(10,10,15,.9));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
+}
+canvas{display:block}
+#c{
+  width:auto;height:auto;max-width:100%;max-height:100%;
+  aspect-ratio:16/9;border-radius:22px;background:transparent;
+  box-shadow:0 26px 60px rgba(0,0,0,.5);
+}
+.rank-preview{
+  background:
+    radial-gradient(70% 55% at 50% 42%,rgba(167,139,250,.16),transparent 70%),
+    linear-gradient(180deg,rgba(20,20,28,.55),rgba(10,10,15,.9));
+}
+#rankc{
+  width:auto;height:auto;max-width:min(400px,100%);max-height:100%;
+  aspect-ratio:400/520;background:transparent;
+  filter:drop-shadow(0 26px 54px rgba(0,0,0,.55));
+}
+
+.meta{
+  position:absolute;left:14px;bottom:12px;display:inline-flex;align-items:center;gap:7px;
+  padding:4px 9px;border-radius:99px;border:1px solid rgba(255,255,255,.06);
+  background:rgba(8,8,12,.62);color:var(--dim);font:400 10.5px var(--mono);pointer-events:none;
+}
+.meta .dot{width:3px;height:3px;border-radius:50%;background:var(--dim)}
+
+/* --------------------------------------------------------------- transport */
+.scrub{
+  display:flex;align-items:center;gap:10px;flex:none;padding:7px 10px 7px 8px;
+  border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.028);
+}
+.scrub button{flex:none}
+.scrub input[type=range]{
+  flex:1;min-width:0;height:20px;margin:0;background:transparent;appearance:none;cursor:pointer;
+}
+.scrub input[type=range]::-webkit-slider-runnable-track{
+  height:4px;border-radius:99px;
+  background:linear-gradient(90deg,rgba(167,139,250,.75),rgba(91,140,255,.35));
+}
+.scrub input[type=range]::-webkit-slider-thumb{
+  appearance:none;width:13px;height:13px;margin-top:-4.5px;border-radius:50%;
+  background:#fff;border:0;box-shadow:0 2px 8px rgba(0,0,0,.5);
+  transition:transform 160ms var(--ease);
+}
+.scrub input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.12)}
+.scrub input[type=range]:focus-visible{outline:none}
+.scrub input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px rgba(167,139,250,.45)}
+
+/* ------------------------------------------------------------------ panel */
+aside.panel{
+  display:flex;flex-direction:column;gap:16px;min-height:0;overflow:auto;padding:18px;
+  border-radius:var(--r-lg);border:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(22,22,30,.86),rgba(13,13,19,.93));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
+  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.14) transparent;
+  animation:panelIn 420ms var(--ease) both;
+}
+aside.panel::-webkit-scrollbar{width:8px}
+aside.panel::-webkit-scrollbar-thumb{background:rgba(255,255,255,.13);border-radius:8px}
+@keyframes panelIn{from{opacity:0;transform:translateX(8px)}to{opacity:1;transform:none}}
+
+.grp{display:flex;flex-direction:column;gap:9px;min-width:0}
+.grp + .grp:not(.rankup){padding-top:16px;border-top:1px solid var(--line-soft)}
+.lbl{font:500 11.5px var(--font);color:var(--dim);letter-spacing:.005em}
+.hint{font:400 11.5px/1.5 var(--font);color:var(--dim)}
+.hint:empty{display:none}
+
+/* ---------------------------------------------------------------- controls */
+.row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+button,.file{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  height:31px;padding:0 12px;border-radius:var(--r-sm);
+  border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.055);
+  color:rgba(237,236,245,.88);font:500 12.5px var(--font);line-height:1;cursor:pointer;
+  transition:transform 160ms var(--ease),background 200ms var(--ease-soft),
+    border-color 200ms var(--ease-soft),color 200ms var(--ease-soft);
+}
+button:hover,.file:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.16);color:var(--fg)}
+button:active{transform:scale(.975)}
+button:disabled{opacity:.45;cursor:default;transform:none}
+button[aria-pressed=true]{
+  background:linear-gradient(180deg,rgba(167,139,250,.26),rgba(167,139,250,.13));
+  border-color:rgba(167,139,250,.42);color:#f5f2ff;
+}
+button:focus-visible,.file:focus-within,input:focus-visible{outline:2px solid rgba(167,139,250,.75);outline-offset:2px}
+[data-n]{min-width:40px;font-variant-numeric:tabular-nums}
+.primary{
+  background:linear-gradient(180deg,rgba(167,139,250,.30),rgba(91,140,255,.20));
+  border-color:rgba(167,139,250,.45);color:#f7f4ff;font-weight:600;
+}
+.primary:hover{
+  background:linear-gradient(180deg,rgba(167,139,250,.40),rgba(91,140,255,.28));
+  border-color:rgba(167,139,250,.60);
+}
+.row .primary{width:auto;flex:1;min-width:0}
+.grp > .primary{width:100%}
+
+#ttl,#ttl2,#dn{
+  height:34px;padding:0 11px;border-radius:var(--r-sm);
+  border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg);
+  font:400 13px var(--font);transition:border-color 200ms var(--ease-soft),background 200ms var(--ease-soft);
+}
+#ttl,#ttl2{width:100%}
+#ttl:hover,#ttl2:hover,#dn:hover{background:rgba(255,255,255,.06)}
+#dn{width:66px;text-align:center;font-family:var(--mono);font-size:12.5px}
+#dn::-webkit-outer-spin-button,#dn::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+#dn{appearance:textfield}
+
+.file{position:relative;overflow:hidden}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+
+/* a checkbox that reads as the dashboard switch */
+.chk{
+  display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:12px;
+  border:1px solid var(--line-soft);background:rgba(255,255,255,.025);
+  font:500 12.5px var(--font);color:rgba(237,236,245,.82);cursor:pointer;
+  transition:background 200ms var(--ease-soft),border-color 200ms var(--ease-soft);
+}
+.chk:hover{background:rgba(255,255,255,.045);border-color:rgba(255,255,255,.10)}
+.chk input{
+  appearance:none;flex:none;position:relative;width:31px;height:18px;margin:0;
+  border-radius:99px;border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.10);cursor:pointer;
+  transition:background 220ms var(--ease-soft),border-color 220ms var(--ease-soft);
+}
+.chk input::after{
+  content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;
+  background:rgba(255,255,255,.82);transition:transform 220ms var(--ease),background 220ms var(--ease-soft);
+}
+.chk input:checked{background:rgba(167,139,250,.62);border-color:rgba(167,139,250,.8)}
+.chk input:checked::after{transform:translateX(13px);background:#fff}
+
+/* ----------------------------------------------------------------- ladder */
+.ladder{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.ladder li{
+  display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:10px;
+  border:1px solid transparent;font-size:12.5px;color:var(--mut);
+  transition:background 220ms var(--ease-soft),border-color 220ms var(--ease-soft),color 220ms var(--ease-soft);
+}
+.ladder li b{font:600 10.5px var(--mono);color:var(--dim);min-width:20px}
+.ladder li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ladder li em{margin-left:auto;font:400 10.5px var(--mono);color:var(--dim);font-style:normal;white-space:nowrap}
+.ladder li[aria-current=true]{
+  background:linear-gradient(90deg,rgba(167,139,250,.17),rgba(167,139,250,.05));
+  border-color:rgba(167,139,250,.28);color:var(--fg);
+}
+.ladder li[aria-current=true] b{color:var(--violet)}
+.ladder li[aria-current=true] em{color:rgba(237,236,245,.44)}
+
+/* ------------------------------------------------------------- rank readout */
+.rank-summary{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;flex:none;padding-bottom:4px}
+.ranknow{display:inline-flex;align-items:center;gap:8px;font:600 15px var(--font);letter-spacing:-.01em}
+.ranknow i{width:9px;height:9px;border-radius:50%;display:block;flex:none;background:var(--violet);box-shadow:0 0 12px rgba(167,139,250,.55)}
+.rank-summary .hint{max-width:420px}
+
+/* ---------------------------------------------------------------- rank up */
+.rankup{
+  gap:10px;
+  padding:13px;border-radius:var(--r-md);
+  border:1px solid rgba(167,139,250,.24) !important;
+  background:
+    radial-gradient(120% 120% at 0% 0%,rgba(167,139,250,.16),transparent 62%),
+    rgba(255,255,255,.02);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+}
+.rankup .lbl{color:rgba(237,236,245,.72)}
+.rankup .ranknow{font-size:13.5px}
+.rankup .ranknow i{background:var(--mint);box-shadow:0 0 12px rgba(94,242,214,.5)}
+.rankup .primary{background:linear-gradient(180deg,rgba(94,242,214,.26),rgba(91,140,255,.20));border-color:rgba(94,242,214,.38)}
+.rankup .primary:hover{background:linear-gradient(180deg,rgba(94,242,214,.36),rgba(91,140,255,.26));border-color:rgba(94,242,214,.55)}
+
+/* -------------------------------------------------------------- progress */
+.progwrap{display:flex;flex-direction:column;gap:6px;flex:none}
+.prog{height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.prog i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--mint));transition:width .12s linear}
 .prog.indet i{width:32%;animation:slide 1.15s linear infinite}
 @keyframes slide{from{transform:translateX(-110%)}to{transform:translateX(340%)}}
 .proglbl{font:11.5px var(--mono);color:var(--dim)}
-.ladder{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
-.ladder li{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:6px;font-size:12.5px;color:var(--mut)}
-.ladder li b{font:600 11px var(--mono);color:var(--dim);min-width:22px}
-.ladder li em{margin-left:auto;font:11px var(--mono);color:var(--dim);font-style:normal}
-.ladder li[aria-current=true]{background:#15151f;color:var(--fg)}
-.ladder li[aria-current=true] b{color:var(--green)}
-.ranknow{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
-.ranknow i{width:8px;height:8px;border-radius:50%;display:block}
-input[type=range]{width:100%;max-width:980px;accent-color:var(--blue);margin:0}
-aside{border-left:1px solid var(--line);background:var(--panel);padding:20px 18px;display:flex;flex-direction:column;gap:20px;overflow:auto}
-.grp{display:flex;flex-direction:column;gap:8px}
-.lbl{font:12px var(--mono);color:var(--dim)}
-.hint{font:11.5px var(--mono);color:var(--dim);line-height:1.4}
-.chk{display:flex;align-items:center;gap:8px;font:12.5px var(--sans);color:var(--fg);cursor:pointer;line-height:1.2}
-.chk input{width:15px;height:15px;margin:0;accent-color:var(--green);cursor:pointer}
-.chk input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-button,.file{font:inherit;font-size:13px;color:var(--fg);background:#0f0f16;border:1px solid var(--line2);border-radius:7px;padding:7px 11px;cursor:pointer;line-height:1.1}
-button:hover,.file:hover{border-color:#3b3b4d;background:#15151f}
-button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
-button:focus-visible,.file:focus-within,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-#ttl,#ttl2,#dn{font:inherit;font-size:13px;color:var(--fg);background:#101019;border:1px solid var(--line2);border-radius:7px;padding:7px 9px}
-#ttl,#ttl2{width:100%}
-#dn{width:62px;text-align:center;font-family:var(--mono)}
-#dn::-webkit-outer-spin-button,#dn::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-#dn{appearance:textfield}
-.file{position:relative;overflow:hidden;display:inline-flex;align-items:center}
-.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.primary{background:var(--green);border-color:var(--green);color:#04120b;font-weight:600;width:100%;padding:9px 12px}
-.primary:hover{background:#3cf090;border-color:#3cf090}
-.primary:disabled{opacity:.55}
-.row .primary{width:auto;flex:1;min-width:0}
+
 @media(max-width:880px){
-  .pane{grid-template-columns:1fr}
-  aside{border-left:0;border-top:1px solid var(--line)}
-  .stage{padding:16px}
+  main{padding:10px}
+  .pane{grid-template-columns:1fr;gap:10px;overflow:auto}
+  .preview{min-height:200px}
+  aside.panel{overflow:visible}
+  .status{display:none}
 }
 @media(prefers-reduced-motion:reduce){
   canvas{transition:none}
   .prog i{transition:none}
   .prog.indet i{animation:none;width:100%;opacity:.35}
+  .pane:not([hidden]),aside.panel{animation:none}
 }
 </style>
 </head>
 <body>
 <header class="top">
-  <div class="brand"><i></i>tokglass</div>
   <nav class="tabs" role="tablist" aria-label="Card type">
-    <button role="tab" id="tab-usage" aria-selected="true" aria-controls="pane-usage">Usage</button>
-    <button role="tab" id="tab-rank" aria-selected="false" aria-controls="pane-rank" tabindex="-1">Rank</button>
+    <button role="tab" id="tab-usage" aria-selected="true" aria-controls="pane-usage">Usage card</button>
+    <button role="tab" id="tab-rank" aria-selected="false" aria-controls="pane-rank" tabindex="-1">Rank card</button>
   </nav>
   <div class="status" id="status" role="status" aria-live="polite"></div>
 </header>
 <main>
   <section class="pane" id="pane-usage" role="tabpanel" aria-labelledby="tab-usage">
     <div class="stage">
-    <canvas id="c" width="1600" height="900" role="img" aria-label="Animated token usage card"></canvas>
-    <input id="s" type="range" min="0" max="7" step="0.01" value="0" aria-label="Timeline">
-    <div class="progwrap" id="progwrap" hidden>
-      <div class="prog" id="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Export progress"><i></i></div>
-      <span class="proglbl" id="proglbl" aria-live="polite"></span>
-    </div>
-    </div>
-  <aside class="panel">
-    <div class="grp">
-      <label class="lbl" for="ttl">Name on the card</label>
-      <input id="ttl" type="text" value="mar" maxlength="18" autocomplete="off" spellcheck="false">
-    </div>
-    <div class="grp">
-      <span class="lbl">Days</span>
-      <div class="row">
-        <button data-n="7" aria-pressed="true">7</button>
-        <button data-n="10">10</button>
-        <button data-n="30">30</button>
-        <input id="dn" type="number" min="1" max="365" step="1" value="7" aria-label="Custom number of days" inputmode="numeric">
+      <div class="preview">
+        <canvas id="c" width="1600" height="900" role="img" aria-label="Animated token usage card"></canvas>
+        <span class="meta">1600 × 900<span class="dot"></span>60 fps<span class="dot"></span>7 s</span>
       </div>
-      <span class="hint" id="rangehint"></span>
-    </div>
-    <div class="grp">
-      <span class="lbl">Background</span>
-      <div class="row">
-        <label class="file">Choose file<input id="bg" type="file" accept="video/*,image/*"></label>
-        <button id="nobg">Clear</button>
+      <div class="scrub">
+        <button id="p">Pause</button>
+        <input id="s" type="range" min="0" max="7" step="0.01" value="0" aria-label="Timeline">
+        <button id="r">Replay</button>
       </div>
-      <span class="hint">MP4, WebM, GIF or PNG. GIFs are converted to a looping clip.</span>
+      <div class="progwrap" id="progwrap" hidden>
+        <div class="prog" id="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Export progress"><i></i></div>
+        <span class="proglbl" id="proglbl" aria-live="polite"></span>
+      </div>
     </div>
-    <div class="grp">
-      <span class="lbl">Playback</span>
-      <div class="row"><button id="p">Pause</button><button id="r">Replay</button></div>
-    </div>
-    <div class="grp">
-      <label class="chk"><input type="checkbox" id="sq1"> Square corners</label>
-      <span class="hint">No transparent corners. Pick this for WhatsApp, which paints its own background behind them.</span>
-    </div>
-    <div class="grp">
-      <button id="x" class="primary">Export MP4</button>
-      <span class="hint">1600 x 900, 60 fps, 7 seconds</span>
-    </div>
-  </aside>
+    <aside class="panel">
+      <div class="grp">
+        <label class="lbl" for="ttl">Name on the card</label>
+        <input id="ttl" type="text" value="mar" maxlength="18" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="grp">
+        <span class="lbl">Days on the chart</span>
+        <div class="row">
+          <button data-n="7" aria-pressed="true">7</button>
+          <button data-n="10">10</button>
+          <button data-n="30">30</button>
+          <input id="dn" type="number" min="1" max="365" step="1" value="7" aria-label="Custom number of days" inputmode="numeric">
+        </div>
+        <span class="hint" id="rangehint"></span>
+      </div>
+      <div class="grp">
+        <span class="lbl">Background</span>
+        <div class="row">
+          <label class="file">Choose file<input id="bg" type="file" accept="video/*,image/*"></label>
+          <button id="nobg">Clear</button>
+        </div>
+        <span class="hint">MP4, WebM, GIF or PNG. GIFs are converted to a looping clip.</span>
+      </div>
+      <div class="grp">
+        <label class="chk"><input type="checkbox" id="sq1"> Square corners</label>
+        <span class="hint">No transparent corners. Pick this for WhatsApp, which paints its own background behind them.</span>
+      </div>
+      <div class="grp">
+        <button id="x" class="primary">Export MP4</button>
+        <span class="hint">1600 × 900, 7 seconds. ffmpeg encodes it on this machine.</span>
+      </div>
+    </aside>
   </section>
 
   <section class="pane" id="pane-rank" role="tabpanel" aria-labelledby="tab-rank" hidden>
     <div class="stage rankstage">
-      <canvas id="rankc" width="800" height="1040" role="img" aria-label="Token rank card"></canvas>
+      <div class="preview rank-preview">
+        <canvas id="rankc" width="800" height="1040" role="img" aria-label="Token rank card"></canvas>
+      </div>
+      <div class="rank-summary">
+        <span class="ranknow"><i id="rankdot"></i><span id="ranknow">—</span></span>
+        <span class="hint" id="rankhint"></span>
+      </div>
     </div>
     <aside class="panel">
       <div class="grp">
@@ -153,28 +343,35 @@ button:focus-visible,.file:focus-within,input:focus-visible{outline:2px solid va
         <input id="ttl2" type="text" maxlength="18" autocomplete="off" spellcheck="false">
       </div>
       <div class="grp">
-        <span class="lbl">This week</span>
-        <span class="ranknow"><i id="rankdot"></i><span id="ranknow">—</span></span>
-        <span class="hint" id="rankhint"></span>
-      </div>
-      <div class="grp">
-        <span class="lbl">Tiers</span>
+        <span class="lbl">The ladder</span>
         <ol class="ladder" id="ladder"></ol>
       </div>
       <div class="grp">
-        <span class="lbl">Download</span>
+        <span class="lbl">Download the card</span>
         <div class="row">
           <button id="rankpng">PNG</button>
           <button id="rankgif">GIF</button>
-          <button id="rankmp4" class="primary grow">MP4</button>
+          <button id="rankmp4" class="primary">MP4</button>
         </div>
-        <span class="hint">PNG is the still at 800 x 1040. GIF and MP4 loop the halo, sparks and light sweep over 6 seconds.</span>
+        <span class="hint">PNG is the still at 800 × 1040. GIF and MP4 animate the halo, sparks and light sweep over 6 seconds.</span>
+      </div>
+      <div class="progwrap" id="rprogwrap" hidden>
+        <div class="prog" id="rprog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Rank export progress"><i></i></div>
+        <span class="proglbl" id="rproglbl" aria-live="polite"></span>
+      </div>
+      <div class="grp rankup">
+        <span class="lbl">Download rank up video</span>
+        <span class="ranknow"><i id="updot"></i><span id="upnow">—</span></span>
+        <span class="hint" id="uphint"></span>
+        <div class="row">
+          <button id="upgif">GIF</button>
+          <button id="upmp4" class="primary">MP4</button>
+        </div>
+        <span class="hint">9 seconds. Your old badge shatters, the new one blooms, and the number lands on this week's real total.</span>
+      </div>
+      <div class="grp">
         <label class="chk"><input type="checkbox" id="sq2"> Square corners</label>
-        <span class="hint">No transparent corners, for WhatsApp and anywhere else that adds a background.</span>
-        <div class="progwrap" id="rprogwrap" hidden>
-          <div class="prog" id="rprog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Rank export progress"><i></i></div>
-          <span class="proglbl" id="rproglbl" aria-live="polite"></span>
-        </div>
+        <span class="hint">Applies to the card and the rank-up video. No transparent corners for WhatsApp.</span>
       </div>
     </aside>
   </section>
@@ -376,10 +573,18 @@ function drawRank(time){
 function paintRankUi(){
  const rows=[...document.querySelectorAll('#ladder li')];
  rows.forEach((li,i)=>li.setAttribute('aria-current',TIERS[i]===tier?'true':'false'));
+ const idx=Math.max(0,tierIndex(tier));
+ const prev=TIERS[Math.max(0,idx-1)];
  const dot=document.getElementById('rankdot');if(dot)dot.style.background=tier.accent;
- const now=document.getElementById('ranknow');if(now)now.textContent=ROMAN[tierIndex(tier)]+' \u00b7 '+tier.name;
+ const now=document.getElementById('ranknow');if(now)now.textContent=ROMAN[idx]+' \u00b7 '+tier.name;
  const hint=document.getElementById('rankhint');
  if(hint)hint.textContent=(data&&data.length?fmt(week)+' tokens this week \u00b7 top '+tier.pct+'% worldwide':'reading history...');
+ // The rank-up button always knows the transition: the tier below you, to yours.
+ const updot=document.getElementById('updot');if(updot)updot.style.background=tier.accent;
+ const upnow=document.getElementById('upnow');
+ if(upnow)upnow.textContent=idx>0?prev.name+' \u2192 '+tier.name:tier.name;
+ const uphint=document.getElementById('uphint');
+ if(uphint)uphint.textContent=!data||!data.length?'reading history...':idx>0?fmt(week)+' tokens this week now, so this is the reveal it will render.':'You are on the first tier, so the reveal shatters and reforms the same badge.';
 }
 
 
@@ -623,6 +828,244 @@ async function exportRank(format){
 const rankgif=document.getElementById('rankgif'),rankmp4=document.getElementById('rankmp4');
 if(rankgif)rankgif.onclick=()=>exportRank('gif');
 if(rankmp4)rankmp4.onclick=()=>exportRank('mp4');
+
+// ---- rank up video: the shatter-and-reform reveal, drawn on an off-screen
+// canvas so the card in the preview never flickers while frames are captured ----
+const RUP_DUR=9,RUP_HIT=3.2,FACETS=[4,5,6,8,10];
+const upc=document.createElement('canvas');upc.width=800;upc.height=1040;
+const ux=upc.getContext('2d');
+const rupRnd=i=>{const v=Math.sin(i*91.7+13.1)*43758.5;return v-Math.floor(v)};
+const rupOut=v=>1-Math.pow(1-cl(v),4);
+const rupSeg=(v,a,b)=>cl((v-a)/(b-a));
+const rupCount=t=>FACETS[Math.max(0,tierIndex(t))]||4;
+const rupPoint=(k,n)=>{const a=2*Math.PI*k/n,w=k%2===0||n<6?124:100;return[w*Math.sin(a),-176*Math.cos(a)]};
+
+function rupGlow(g,px,py,r,col,a){
+ const grad=g.createRadialGradient(px,py,0,px,py,r);
+ grad.addColorStop(0,col);grad.addColorStop(1,col+'00');
+ g.globalAlpha=a;g.fillStyle=grad;g.fillRect(px-r,py-r,r*2,r*2);g.globalAlpha=1;
+}
+
+// The old badge comes apart: every facet drifts out, spins and flattens.
+function rupGem(g,t,spread,spin,scale,alpha){
+ const n=rupCount(t),c=t.accent;
+ for(let k=0;k<n;k++){
+  const a=2*Math.PI*(k+.5)/n,p=rupPoint(k,n),q=rupPoint(k+1,n);
+  const mx=(p[0]+q[0])/3,my=(p[1]+q[1])/3,d=spread*(300+260*rupRnd(k));
+  g.save();
+  g.translate(400+Math.sin(a+spread*spin)*d,420-Math.cos(a+spread*spin)*d);
+  g.scale(scale,scale);g.translate(mx,my);
+  g.rotate(spread*(k%2?5:-5));
+  g.scale(Math.cos(spread*7*rupRnd(k+9)),1);
+  g.translate(-mx,-my);
+  g.beginPath();g.moveTo(0,0);g.lineTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.closePath();
+  g.shadowColor=c;g.shadowBlur=40;g.fillStyle=g.strokeStyle=c;
+  g.globalAlpha=alpha*(.2+(.65*((k*3)%n))/n);g.fill();
+  g.globalAlpha=alpha;g.lineWidth=2;g.stroke();
+  g.restore();
+ }
+}
+
+// The new badge assembles facet by facet, each one flashing white as it lands.
+function rupBloom(g,t,v){
+ const n=rupCount(t),c=t.accent;
+ for(let k=0;k<n;k++){
+  const a=rupSeg(v,k*.06,k*.06+.7);if(!a)continue;
+  const s=rupOut(a),p=rupPoint(k,n),q=rupPoint(k+1,n);
+  g.save();g.translate(400,420);g.scale(s,s);
+  g.beginPath();g.moveTo(0,0);g.lineTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.closePath();
+  g.shadowColor=c;g.shadowBlur=40;g.fillStyle=g.strokeStyle=c;
+  g.globalAlpha=a*(.2+(.65*((k*3)%n))/n);g.fill();
+  g.globalAlpha=a;g.lineWidth=2;g.stroke();
+  g.fillStyle='#fff';g.globalAlpha=.7*(1-rupSeg(v,k*.06+.3,k*.06+1));
+  g.fill();g.restore();
+ }
+}
+
+function drawRankUp(g,time){
+ const idx=Math.max(0,tierIndex(tierOf(week)));
+ const to=TIERS[idx],from=TIERS[Math.max(0,idx-1)];
+ const t=Math.max(0,time);
+ const r=t<RUP_HIT?from:to,c=r.accent;
+ const charge=rupSeg(t,1,3),after=t-RUP_HIT;
+ const endTokens=week>0?week:to.min+1;
+
+ g.setTransform(1,0,0,1,0,0);
+ g.clearRect(0,0,800,1040);
+ g.save();
+ path(g,0,0,800,1040,cr(88));g.clip();
+ g.save();
+
+ // Camera shake: a low rumble while charging, one hard jolt on the break.
+ const shake=t<RUP_HIT?Math.pow(charge,3)*14:22*(1-rupOut(rupSeg(t,RUP_HIT,RUP_HIT+.8)));
+ g.translate(Math.sin(t*91)*shake,Math.cos(t*77)*shake);
+
+ const bg=g.createLinearGradient(0,0,300,1040);
+ bg.addColorStop(0,r.top);bg.addColorStop(.72,'#0b0b0f');
+ g.fillStyle=bg;g.fillRect(-30,-30,860,1100);
+
+ if(t<RUP_HIT){
+  g.fillStyle='rgba(0,0,0,'+(rupSeg(t,1.4,3)*.6)+')';
+  g.fillRect(-30,-30,860,1100);
+ }
+
+ g.save();
+ g.translate(400,420);
+ g.rotate(t*1.05+charge*charge*6);
+ for(let k=0;k<3;k++){g.rotate(2.094);rupGlow(g,180,0,270,c,.28)}
+ g.restore();
+
+ if(after>0){
+  g.save();g.translate(400,420);g.rotate(after*.25);
+  g.fillStyle=c;g.globalAlpha=.16*(1-rupSeg(after,1,3.5))+.03;
+  for(let k=0;k<14;k++){
+   g.rotate(.4488);
+   g.beginPath();g.moveTo(0,0);g.lineTo(900,-50);g.lineTo(900,50);g.fill();
+  }
+  g.restore();
+ }
+
+ g.fillStyle=c;
+ for(let k=0;k<40;k++){
+  const p=(rupRnd(k)+t/(3+3*rupRnd(k+1)))%1;
+  g.globalAlpha=Math.sin(p*Math.PI);
+  g.beginPath();g.arc(60+680*rupRnd(k+2),880-700*p,2+2*rupRnd(k+3),0,7);g.fill();
+ }
+
+ if(t>1&&t<RUP_HIT){
+  for(let k=0;k<90;k++){
+   const p=(rupRnd(k)+t*(.7+charge*1.6))%1,a=rupRnd(k+5)*6.283,d=520*(1-p);
+   g.globalAlpha=p*charge;
+   g.strokeStyle=k%3?c:'#fff';g.lineWidth=3;
+   g.beginPath();
+   g.moveTo(400+Math.cos(a)*d,420+Math.sin(a)*d);
+   g.lineTo(400+Math.cos(a)*(d+20+70*charge),420+Math.sin(a)*(d+20+70*charge));
+   g.stroke();
+  }
+ }
+ g.globalAlpha=1;
+
+ if(t<RUP_HIT){
+  rupGlow(g,400,420,120+180*charge,'#ffffff',Math.pow(charge,4)*.8);
+  rupGem(g,from,0,0,(1+.12*charge)*(1-.45*rupOut(rupSeg(t,2.9,RUP_HIT))),1);
+ }else{
+  if(after<.9)rupGem(g,from,rupOut(after/.9),1.5,1,1-rupSeg(after,.3,.9));
+  if(t>3.6)rupBloom(g,to,t-3.6);
+  for(let k=0;k<3;k++){
+   const p=rupSeg(after,k*.12,k*.12+1);
+   if(p>0&&p<1){
+    g.strokeStyle=k?to.accent:'#fff';g.lineWidth=18*(1-p);
+    g.beginPath();g.arc(400,420,rupOut(p)*700,0,7);g.stroke();
+   }
+  }
+  for(let k=0;k<80;k++){
+   const a2=rupRnd(k+20)*6.283,d=rupOut(rupSeg(after,0,1.8))*(150+450*rupRnd(k+30));
+   g.globalAlpha=1-rupSeg(after,.6,2);
+   g.fillStyle=k%3?to.accent:'#fff';
+   g.beginPath();g.arc(400+Math.cos(a2)*d,420+Math.sin(a2)*d+after*after*40,2+4*rupRnd(k),0,7);g.fill();
+  }
+  g.globalAlpha=1;
+  const lock=rupSeg(t,4.9,5.6);
+  if(lock>0&&lock<1)rupGlow(g,400,420,420,'#ffffff',.7*(1-lock));
+ }
+
+ const intro=1-rupSeg(t,1.2,1.8),show=t<RUP_HIT?intro:1;
+ const font=(w,s)=>{g.font=`${w} ${s}px ${RANK_FONT}`};
+
+ font(400,30);
+ g.fillStyle='#d6d6de';g.globalAlpha=1;
+ g.textAlign='left';g.fillText('tokglass',72,100);
+ g.textAlign='right';g.fillText('Rank '+ROMAN[idx],728,100);
+ g.textAlign='left';
+
+ const rise=(a,fn)=>{
+  if(a<=0)return;
+  g.save();g.globalAlpha=cl(a*2)*show;g.translate(0,60*(1-back(a)));fn();g.restore();
+ };
+
+ rise(t<RUP_HIT?1:rupSeg(t,5.6,6.2),()=>{
+  font(600,32);
+  const s='Top '+r.pct+'% worldwide';
+  g.fillStyle='rgba(255,255,255,.14)';
+  g.beginPath();g.roundRect(72,696,g.measureText(s).width+64,78,39);g.fill();
+  g.fillStyle='#fff';g.fillText(s,104,747);
+ });
+
+ font(700,88);
+ let px=72;
+ [...r.name].forEach((ch,k)=>{
+  rise(t<RUP_HIT?1:rupSeg(t,4.9+k*.06,5.4+k*.06),()=>{
+   g.fillStyle='#fff';g.shadowColor=c;g.shadowBlur=30*(1-rupSeg(t,5.5,7));
+   g.fillText(ch,px,875);
+  });
+  px+=g.measureText(ch).width-2;
+ });
+
+ rise(t<RUP_HIT?1:rupSeg(t,5.4,6),()=>{
+  font(400,34);g.fillStyle='#c4c4ce';
+  const n=t<RUP_HIT?from.min:from.min+(endTokens-from.min)*rupOut(rupSeg(t,5.4,6.8));
+  g.fillText(`${title||'you'} \u00b7 ${fmt(n)} tokens this week`,72,950);
+ });
+
+ const sw=((t<RUP_HIT?t:t-6.2)%3)/3;
+ if(sw>0){
+  g.save();g.translate(-400+1600*sw,520);g.rotate(.35);
+  const grad=g.createLinearGradient(-90,0,90,0);
+  grad.addColorStop(0,'rgba(255,255,255,0)');
+  grad.addColorStop(.5,'rgba(255,255,255,.19)');
+  grad.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=grad;g.fillRect(-90,-900,180,1800);g.restore();
+ }
+
+ if(after>0&&after<.7){
+  g.fillStyle=`rgba(255,255,255,${Math.pow(1-after/.7,2)})`;
+  g.fillRect(-30,-30,860,1100);
+ }
+
+ g.restore(); // shake
+
+ g.strokeStyle='rgba(255,255,255,.19)';g.lineWidth=3;
+ path(g,1,1,798,1038,cr(87));g.stroke();
+ g.restore(); // clip
+}
+
+let upBusy=false;
+async function exportRankUp(format){
+ if(exporting||upBusy)return;
+ exporting=true;upBusy=true;
+ weekTotals();tier=tierOf(week);
+ const btns=[document.getElementById('upgif'),document.getElementById('upmp4')].filter(Boolean);
+ btns.forEach(b=>b.disabled=true);
+ try{
+  await document.fonts.ready;await wait(50);
+  RP.pct(0,'Starting');
+  const start=await fetch('/api/export/start',{method:'POST'});
+  if(!start.ok)throw new Error('server said '+start.status);
+  const fps=format==='gif'?20:30,total=Math.round(RUP_DUR*fps);
+  for(let i=0;i<=total;i++){
+   drawRankUp(ux,Math.min(RUP_DUR,i/fps));
+   const blob=await new Promise(r=>upc.toBlob(r,'image/png'));
+   if(!blob)throw new Error('canvas capture failed');
+   const res=await fetch('/api/export/frame?i='+i,{method:'POST',body:blob});
+   if(!res.ok)throw new Error('frame '+i+' rejected');
+   if(i%5===0)RP.pct(i/total*100,'Rendering '+Math.round(i/total*100)+'%');
+   if(i%5===0)await wait(0);
+  }
+  RP.spin(format==='gif'?'Building the GIF…':'Encoding with ffmpeg…');
+  const fin=await fetch(`/api/export/finish?format=${format}&fps=${fps}&kind=rankup`,{method:'POST'});
+  const j=await fin.json();
+  if(!fin.ok||j.error)throw new Error(j.error||'encode failed');
+  const a=document.createElement('a');
+  a.href=j.url;a.download=j.name;document.body.appendChild(a);a.click();a.remove();
+  status.textContent='Saved '+j.name;
+  RP.done();
+ }catch(e){status.textContent='Export failed: '+e.message;RP.hide()}
+ finally{exporting=false;upBusy=false;btns.forEach(b=>b.disabled=false);
+  if(rankActive())drawRank(performance.now()/1000)}
+}
+const upgif=document.getElementById('upgif'),upmp4=document.getElementById('upmp4');
+if(upgif)upgif.onclick=()=>exportRankUp('gif');
+if(upmp4)upmp4.onclick=()=>exportRankUp('mp4');
 
 // keep the rank card alive while it is on screen
 let rankTick=0;

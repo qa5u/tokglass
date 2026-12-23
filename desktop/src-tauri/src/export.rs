@@ -66,7 +66,11 @@ pub fn encode(dir: &PathBuf, frames: i64, format: &str, fps: i64, kind: &str) ->
         return Err("ffmpeg not found on PATH".into());
     };
     let extension = if format == "gif" { "gif" } else { "mp4" };
-    let prefix = if kind == "rank" { "tokglass-rank" } else { "tokglass" };
+    let prefix = match kind {
+        "rank" => "tokglass-rank",
+        "rankup" => "tokglass-rank-up",
+        _ => "tokglass",
+    };
     let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S");
     let name = format!("{prefix}-{stamp}.{extension}");
     let out_path = crate::paths::export_dir().join(&name);

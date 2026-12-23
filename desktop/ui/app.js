@@ -164,7 +164,6 @@ const NAV = [
     label: "Existing systems",
     items: [
       { id: "rank", label: "Rank", icon: "rank" },
-    { id: "rankup", label: "Rank Up", icon: "spark" },
       { id: "video", label: "Video Maker", icon: "video" },
     ],
   },
@@ -268,7 +267,6 @@ function routes() {
     agents: pageAgents,
     detection: pageDetection,
     rank: pageRank,
-    rankup: pageRankUp,
     video: pageVideo,
     settings: pageSettings,
   };
@@ -1705,31 +1703,27 @@ async function pageDetection(main) {
 
 function legacyPage(main, which) {
   const isRank = which === "rank";
-  const isRankUp = which === "rankup";
-  const src = isRankUp ? "/rankup" : "/legacy/card";
-  const title = isRankUp ? "Rank up" : isRank ? "Rank card" : "Video maker";
-  const note = isRankUp
-    ? "The shatter-and-reform rank-up reveal: it starts on the rank below yours and lands on the one you hold this week. PNG, GIF and MP4, with square corners for WhatsApp."
-    : isRank
-      ? "Rank card with a worldwide percentile. PNG, GIF and MP4, with square corners for WhatsApp."
-      : "The video maker: date range, background, PNG, GIF and MP4, with square corners for WhatsApp.";
+  const note = isRank
+    ? "Rank card with a worldwide percentile, plus a rank-up video that starts on the tier below yours. PNG, GIF and MP4, with square corners for WhatsApp."
+    : "The video maker: date range, background, PNG, GIF and MP4, with square corners for WhatsApp.";
   main.innerHTML = `
     <div class="frame-page">
       <div class="frame-note">
         <span>${note}</span>
         <span class="flex gap-6">
           <button class="btn sm ghost" id="frameReload">${icon("refresh", 12)} Reload</button>
-          <a class="btn sm ghost" href="${src}" target="_blank" rel="noreferrer">
+          <a class="btn sm ghost" href="/legacy/card" target="_blank" rel="noreferrer">
             ${icon("external", 12)} Open alone
           </a>
         </span>
       </div>
-      <iframe class="legacy-frame" id="legacyFrame" src="${src}" title="${title}"></iframe>
+      <iframe class="legacy-frame" id="legacyFrame" src="/legacy/card" title="${
+        isRank ? "Rank card" : "Video maker"
+      }"></iframe>
     </div>`;
 
   const frame = $("#legacyFrame", main);
   frame.addEventListener("load", () => {
-    if (isRankUp) return;
     try {
       const doc = frame.contentDocument;
       const target = doc.getElementById(isRank ? "tab-rank" : "tab-usage");
@@ -1739,12 +1733,11 @@ function legacyPage(main, which) {
     }
   });
   $("#frameReload", main).onclick = () => {
-    frame.src = `${src}?t=${Date.now()}`;
+    frame.src = `/legacy/card?t=${Date.now()}`;
   };
 }
 
 const pageRank = (main) => legacyPage(main, "rank");
-const pageRankUp = (main) => legacyPage(main, "rankup");
 const pageVideo = (main) => legacyPage(main, "video");
 
 /* ---------------------------------------------------------------- settings */

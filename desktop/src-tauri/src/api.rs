@@ -50,7 +50,7 @@ pub struct App {
     pub update: Mutex<crate::update::State>,
 }
 
-pub const VERSION: &str = "2.2.1";
+pub const VERSION: &str = "2.2.2";
 
 impl App {
     pub fn new(store: Store, pricing: Pricing, settings: Settings) -> Self {
@@ -210,7 +210,6 @@ const EMBEDDED_UI: &[(&str, &str)] = &[
     ("widget.html", include_str!("../../ui/widget.html")),
     ("widget.css", include_str!("../../ui/widget.css")),
     ("widget.js", include_str!("../../ui/widget.js")),
-    ("rankup.html", include_str!("../../ui/rankup.html")),
 ];
 
 /// Binary UI assets: the app mark in the titlebar.
@@ -369,7 +368,13 @@ pub fn route(app: &App, req: &Request) -> Response {
                 let n = req.q_i64("fps", if format == "gif" { 20 } else { 60 });
                 if (10..=60).contains(&n) { n } else if format == "gif" { 20 } else { 60 }
             };
-            let kind = if req.q("kind").eq_ignore_ascii_case("rank") { "rank" } else { "usage" };
+            let kind = if req.q("kind").eq_ignore_ascii_case("rank") {
+                "rank"
+            } else if req.q("kind").eq_ignore_ascii_case("rankup") {
+                "rankup"
+            } else {
+                "usage"
+            };
             let (dir, frames) = match app.export.lock() {
                 Ok(state) => (state.dir.clone(), state.frames),
                 Err(_) => (None, 0),
@@ -557,9 +562,6 @@ pub fn route(app: &App, req: &Request) -> Response {
             }
             if path == "/widget" || path == "/widget/" {
                 return static_file(app, "widget.html");
-            }
-            if path == "/rankup" || path == "/rankup/" {
-                return static_file(app, "rankup.html");
             }
             if let Some(rest) = path.strip_prefix("/ui/") {
                 return static_file(app, rest);
