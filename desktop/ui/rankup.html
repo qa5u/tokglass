@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark">
+  <title>TokGlass rank up</title>
+  <style>
+    :root { color-scheme: dark; --ink: #f2f1f7; --dim: rgba(232,230,242,.55); --faint: rgba(232,230,242,.34); --line: rgba(255,255,255,.09); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px 20px;
+      background: #08070c;
+      color: var(--ink);
+      font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .stage { display: flex; justify-content: center; width: 100%; }
+    canvas {
+      width: min(400px, 100%, 58vh);
+      aspect-ratio: 10 / 13;
+      display: block;
+      border-radius: 18px;
+      cursor: pointer;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+    }
+    .bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+    .field { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--dim); }
+    input[type="text"] {
+      width: 110px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.04);
+      color: var(--ink);
+      font: inherit;
+      font-size: 12.5px;
+    }
+    button {
+      padding: 7px 14px;
+      border-radius: 99px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.05);
+      color: var(--ink);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 550;
+      cursor: pointer;
+      transition: transform 160ms cubic-bezier(.22,1,.36,1), background 180ms ease, border-color 180ms ease;
+    }
+    button:hover { background: rgba(255,255,255,.10); }
+    button:active { transform: scale(.97); }
+    button:disabled { opacity: .55; cursor: default; }
+    button.primary { background: linear-gradient(140deg, #a78bfa, #5b8cff); border-color: transparent; color: #0b0a14; font-weight: 650; }
+    .chk { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--dim); cursor: pointer; }
+    .chk input { width: 14px; height: 14px; accent-color: #a78bfa; margin: 0; cursor: pointer; }
+    .ranks { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .ranks button { padding: 5px 11px; font-size: 11.5px; border-radius: 99px; }
+    .ranks button[aria-pressed="true"] { background: rgba(167,139,250,.22); border-color: rgba(167,139,250,.5); }
+    .msg { font-size: 11.5px; color: var(--faint); min-height: 16px; text-align: center; }
+    .prog { width: min(420px, 100%); display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--faint); }
+    .prog[hidden] { display: none; }
+    .track { flex: 1; height: 4px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+    .track i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #a78bfa, #5ef2d6); transition: width 120ms linear; }
+  </style>
+</head>
+<body>
+  <div class="stage"><canvas id="c" width="800" height="1040" role="img" aria-label="Rank-up animation card"></canvas></div>
+
+  <div class="bar">
+    <div class="field"><label for="who">Name</label><input id="who" type="text" value="mar" maxlength="18" autocomplete="off" spellcheck="false"></div>
+    <button id="replay">Replay</button>
+    <label class="chk"><input type="checkbox" id="sq"> Square corners</label>
+    <button id="png">PNG</button>
+    <button id="gif">GIF</button>
+    <button id="mp4" class="primary">MP4</button>
+  </div>
+
+  <div class="ranks" id="ranks" role="group" aria-label="Rank up to"></div>
+  <div class="prog" id="progwrap" hidden>
+    <div class="track"><i id="progbar"></i></div>
+    <span id="proglbl"></span>
+  </div>
+  <div class="msg" id="msg" role="status"></div>
+
+<script>
+// Same tiers as the rank card: the animation has to land on the same badge the
+// rest of the app shows.
+const R = [
+  ['Wanderer', 'I', 4, '#c9ced9', '#4a4f5c', 0, 60],
+  ['Shade', 'II', 5, '#8ff0de', '#0b5c58', 25e6, 25],
+  ['Wraith', 'III', 6, '#9cc8ff', '#14398a', 150e6, 10],
+  ['Phantom', 'IV', 8, '#d2b8ff', '#3d1a86', 600e6, 1],
+  ['Sovereign', 'V', 10, '#ffb0b8', '#7d0f2b', 2.5e9, 0.5],
+];
+
+const $ = (id) => document.getElementById(id);
+const cv = $('c');
+const x = cv.getContext('2d');
+const DUR = 9;
+const HIT = 3.2;
+
+let current = 0;      // rank we are going to
+let weekTokens = 0;   // real total, so the number lands on something true
+let square = false;
+let t0 = performance.now();
+let busy = false;
+
+const cl = (v) => Math.max(0, Math.min(1, v));
+const seg = (t, a, b) => cl((t - a) / (b - a));
+const out = (v) => 1 - (1 - v) ** 4;
+const back = (v) => 1 + 2.7 * (v - 1) ** 3 + 1.7 * (v - 1) ** 2;
+const rnd = (i) => {
+  const s = Math.sin(i * 91.7 + 13.1) * 43758.5;
+  return s - Math.floor(s);
+};
+const fmt = (n) => {
+  const v = Number(n) || 0;
+  if (v >= 1e9) return (v / 1e9).toFixed(2) + 'B';
+  if (v >= 1e6) return (v / 1e6).toFixed(v >= 1e8 ? 1 : 2) + 'M';
+  if (v >= 1e3) return Math.round(v / 1e3) + 'K';
+  return String(Math.round(v));
+};
+// Square corners: no transparency, so WhatsApp cannot paint behind the edges.
+const cr = (r) => (square ? 0 : r);
+
+function glow(px, py, r, col, a) {
+  const g = x.createRadialGradient(px, py, 0, px, py, r);
+  g.addColorStop(0, col);
+  g.addColorStop(1, col + '00');
+  x.globalAlpha = a;
+  x.fillStyle = g;
+  x.fillRect(px - r, py - r, r * 2, r * 2);
+  x.globalAlpha = 1;
+}
+
+function gem(r, spread, spin, scale, alpha) {
+  const [, , n, c] = r;
+  const P = (k) => {
+    const a = (2 * Math.PI * k) / n;
+    const w = k % 2 == 0 || n < 6 ? 124 : 100;
+    return [w * Math.sin(a), -176 * Math.cos(a)];
+  };
+  for (let k = 0; k < n; k++) {
+    const a = (2 * Math.PI * (k + 0.5)) / n;
+    const p = P(k);
+    const q = P(k + 1);
+    const mx = (p[0] + q[0]) / 3;
+    const my = (p[1] + q[1]) / 3;
+    const d = spread * (300 + 260 * rnd(k));
+    x.save();
+    x.translate(400 + Math.sin(a + spread * spin) * d, 420 - Math.cos(a + spread * spin) * d);
+    x.scale(scale, scale);
+    x.translate(mx, my);
+    x.rotate(spread * (k % 2 ? 5 : -5));
+    x.scale(Math.cos(spread * 7 * rnd(k + 9)), 1);
+    x.translate(-mx, -my);
+    x.beginPath();
+    x.moveTo(0, 0);
+    x.lineTo(p[0], p[1]);
+    x.lineTo(q[0], q[1]);
+    x.closePath();
+    x.shadowColor = c;
+    x.shadowBlur = 40;
+    x.fillStyle = x.strokeStyle = c;
+    x.globalAlpha = alpha * (0.2 + (0.65 * ((k * 3) % n)) / n);
+    x.fill();
+    x.globalAlpha = alpha;
+    x.lineWidth = 2;
+    x.stroke();
+    x.restore();
+  }
+}
+
+function bloom(r, t) {
+  const [, , n, c] = r;
+  const P = (k) => {
+    const a = (2 * Math.PI * k) / n;
+    const w = k % 2 == 0 || n < 6 ? 124 : 100;
+    return [w * Math.sin(a), -176 * Math.cos(a)];
+  };
+  for (let k = 0; k < n; k++) {
+    const a = seg(t, k * 0.06, k * 0.06 + 0.7);
+    if (!a) continue;
+    const s = out(a);
+    x.save();
+    x.translate(400, 420);
+    x.scale(s, s);
+    x.beginPath();
+    x.moveTo(0, 0);
+    x.lineTo(P(k)[0], P(k)[1]);
+    x.lineTo(P(k + 1)[0], P(k + 1)[1]);
+    x.closePath();
+    x.shadowColor = c;
+    x.shadowBlur = 40;
+    x.fillStyle = x.strokeStyle = c;
+    x.globalAlpha = a * (0.2 + (0.65 * ((k * 3) % n)) / n);
+    x.fill();
+    x.globalAlpha = a;
+    x.lineWidth = 2;
+    x.stroke();
+    x.fillStyle = '#fff';
+    x.globalAlpha = 0.7 * (1 - seg(t, k * 0.06 + 0.3, k * 0.06 + 1));
+    x.fill();
+    x.restore();
+  }
+}
+
+function draw(t) {
+  const to = R[current];
+  const from = R[Math.max(current - 1, 0)];
+  const r = t < HIT ? from : to;
+  const c = r[3];
+  const charge = seg(t, 1, 3);
+  const after = t - HIT;
+  const endTokens = weekTokens > 0 ? weekTokens : to[5] + 1;
+
+  x.clearRect(0, 0, 800, 1040);
+  x.fillStyle = '#08070c';
+  x.fillRect(0, 0, 800, 1040);
+
+  x.save();
+  const shake = t < HIT ? charge ** 3 * 14 : 22 * (1 - out(seg(t, HIT, HIT + 0.8)));
+  x.translate(Math.sin(t * 91) * shake, Math.cos(t * 77) * shake);
+  x.beginPath();
+  x.roundRect(0, 0, 800, 1040, cr(88));
+  x.clip();
+
+  const bg = x.createLinearGradient(0, 0, 300, 1040);
+  bg.addColorStop(0, r[4]);
+  bg.addColorStop(0.72, '#0b0b0f');
+  x.fillStyle = bg;
+  x.fillRect(-30, -30, 860, 1100);
+
+  const dim = t < HIT ? seg(t, 1.4, 3) * 0.6 : 0;
+  x.fillStyle = `rgba(0,0,0,${dim})`;
+  x.fillRect(-30, -30, 860, 1100);
+
+  x.save();
+  x.translate(400, 420);
+  x.rotate(t * 1.05 + charge ** 2 * 6);
+  for (let k = 0; k < 3; k++) {
+    x.rotate(2.094);
+    glow(180, 0, 270, c, 0.28);
+  }
+  x.restore();
+
+  if (after > 0) {
+    x.save();
+    x.translate(400, 420);
+    x.rotate(after * 0.25);
+    x.fillStyle = c;
+    x.globalAlpha = 0.16 * (1 - seg(after, 1, 3.5)) + 0.03;
+    for (let k = 0; k < 14; k++) {
+      x.rotate(0.4488);
+      x.beginPath();
+      x.moveTo(0, 0);
+      x.lineTo(900, -50);
+      x.lineTo(900, 50);
+      x.fill();
+    }
+    x.restore();
+  }
+
+  x.fillStyle = c;
+  for (let k = 0; k < 40; k++) {
+    const p = (rnd(k) + t / (3 + 3 * rnd(k + 1))) % 1;
+    x.globalAlpha = Math.sin(p * Math.PI);
+    x.beginPath();
+    x.arc(60 + 680 * rnd(k + 2), 880 - 700 * p, 2 + 2 * rnd(k + 3), 0, 7);
+    x.fill();
+  }
+
+  if (t > 1 && t < 3) {
+    for (let k = 0; k < 90; k++) {
+      const p = (rnd(k) + t * (0.7 + charge * 1.6)) % 1;
+      const a = rnd(k + 5) * 6.283;
+      const d = 520 * (1 - p);
+      x.globalAlpha = p * charge;
+      x.strokeStyle = k % 3 ? c : '#fff';
+      x.lineWidth = 3;
+      x.beginPath();
+      x.moveTo(400 + Math.cos(a) * d, 420 + Math.sin(a) * d);
+      x.lineTo(400 + Math.cos(a) * (d + 20 + 70 * charge), 420 + Math.sin(a) * (d + 20 + 70 * charge));
+      x.stroke();
+    }
+  }
+  x.globalAlpha = 1;
+
+  if (t < HIT) {
+    glow(400, 420, 120 + 180 * charge, '#ffffff', charge ** 4 * 0.8);
+    gem(from, 0, 0, (1 + 0.12 * charge) * (1 - 0.45 * out(seg(t, 2.9, HIT))), 1);
+  } else {
+    if (after < 0.9) gem(from, out(after / 0.9), 1.5, 1, 1 - seg(after, 0.3, 0.9));
+    if (t > 3.6) bloom(to, t - 3.6);
+    for (let k = 0; k < 3; k++) {
+      const p = seg(after, k * 0.12, k * 0.12 + 1);
+      if (p > 0 && p < 1) {
+        x.strokeStyle = k ? to[3] : '#fff';
+        x.lineWidth = 18 * (1 - p);
+        x.beginPath();
+        x.arc(400, 420, out(p) * 700, 0, 7);
+        x.stroke();
+      }
+    }
+    for (let k = 0; k < 80; k++) {
+      const a2 = rnd(k + 20) * 6.283;
+      const d = out(seg(after, 0, 1.8)) * (150 + 450 * rnd(k + 30));
+      x.globalAlpha = 1 - seg(after, 0.6, 2);
+      x.fillStyle = k % 3 ? to[3] : '#fff';
+      x.beginPath();
+      x.arc(400 + Math.cos(a2) * d, 420 + Math.sin(a2) * d + after * after * 40, 2 + 4 * rnd(k), 0, 7);
+      x.fill();
+    }
+    x.globalAlpha = 1;
+    const lock = seg(t, 4.9, 5.6);
+    if (lock > 0 && lock < 1) glow(400, 420, 420, '#ffffff', 0.7 * (1 - lock));
+  }
+
+  const intro = 1 - seg(t, 1.2, 1.8);
+  const show = t < HIT ? intro : 1;
+  const font = (w, s) => {
+    x.font = `${w} ${s}px "Segoe UI", system-ui, sans-serif`;
+  };
+
+  font(400, 30);
+  x.fillStyle = '#d6d6de';
+  x.globalAlpha = 1;
+  x.textAlign = 'left';
+  x.fillText('tokglass', 72, 100);
+  x.textAlign = 'right';
+  x.fillText('Rank ' + r[1], 728, 100);
+  x.textAlign = 'left';
+
+  const rise = (a, fn) => {
+    if (a <= 0) return;
+    x.save();
+    x.globalAlpha = cl(a * 2) * show;
+    x.translate(0, 60 * (1 - back(a)));
+    fn();
+    x.restore();
+  };
+
+  rise(t < HIT ? 1 : seg(t, 5.6, 6.2), () => {
+    font(600, 32);
+    const s = `Top ${r[6]}% worldwide`;
+    x.fillStyle = '#ffffff24';
+    x.beginPath();
+    x.roundRect(72, 696, x.measureText(s).width + 64, 78, 39);
+    x.fill();
+    x.fillStyle = '#fff';
+    x.fillText(s, 104, 747);
+  });
+
+  font(700, 88);
+  let px = 72;
+  [...r[0]].forEach((ch, k) => {
+    rise(t < HIT ? 1 : seg(t, 4.9 + k * 0.06, 5.4 + k * 0.06), () => {
+      x.fillStyle = '#fff';
+      x.shadowColor = c;
+      x.shadowBlur = 30 * (1 - seg(t, 5.5, 7));
+      x.fillText(ch, px, 875);
+    });
+    px += x.measureText(ch).width - 2;
+  });
+
+  rise(t < HIT ? 1 : seg(t, 5.4, 6), () => {
+    font(400, 34);
+    x.fillStyle = '#c4c4ce';
+    const n = t < HIT ? from[5] : from[5] + (endTokens - from[5]) * out(seg(t, 5.4, 6.8));
+    x.fillText(`${$('who').value} · ${fmt(n)} tokens this week`, 72, 950);
+  });
+
+  const sw = ((t < HIT ? t : t - 6.2) % 3) / 3;
+  if (sw > 0) {
+    x.save();
+    x.translate(-400 + 1600 * sw, 520);
+    x.rotate(0.35);
+    const g = x.createLinearGradient(-90, 0, 90, 0);
+    g.addColorStop(0, '#fff0');
+    g.addColorStop(0.5, '#ffffff30');
+    g.addColorStop(1, '#fff0');
+    x.fillStyle = g;
+    x.fillRect(-90, -900, 180, 1800);
+    x.restore();
+  }
+
+  if (after > 0 && after < 0.7) {
+    x.fillStyle = `rgba(255,255,255,${(1 - after / 0.7) ** 2})`;
+    x.fillRect(-30, -30, 860, 1100);
+  }
+
+  x.strokeStyle = '#ffffff30';
+  x.lineWidth = 3;
+  x.beginPath();
+  x.roundRect(1, 1, 798, 1038, cr(87));
+  x.stroke();
+  x.restore();
+}
+
+// Hold the final frame instead of looping: this is a reveal, not a screensaver.
+function loop(now) {
+  const t = (now - t0) / 1000;
+  draw(t < DUR ? t : 8);
+  requestAnimationFrame(loop);
+}
+
+function replay() {
+  t0 = performance.now();
+  $('msg').textContent = '';
+}
+
+// -------------------------------------------------------------- export plumbing
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function progress(pct, label) {
+  $('progwrap').hidden = false;
+  $('progbar').style.width = `${pct}%`;
+  $('proglbl').textContent = label || '';
+}
+
+function hideProgress() {
+  $('progwrap').hidden = true;
+  $('progbar').style.width = '0';
+}
+
+async function record(format) {
+  if (busy) return;
+  busy = true;
+  const buttons = ['png', 'gif', 'mp4'].map($);
+  buttons.forEach((b) => (b.disabled = true));
+  $('msg').textContent = '';
+  try {
+    await document.fonts.ready;
+    await sleep(40);
+
+    if (format === 'png') {
+      draw(8);
+      const blob = await new Promise((resolve) => cv.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('canvas capture failed');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `tokglass-rankup-${R[current][0].toLowerCase()}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      $('msg').textContent = 'PNG saved';
+      return;
+    }
+
+    const fps = format === 'gif' ? 20 : 30;
+    const total = Math.round(DUR * fps);
+    progress(0, 'Starting');
+    const started = await fetch('/api/export/start', { method: 'POST' });
+    if (!started.ok) throw new Error(`server said ${started.status}`);
+
+    for (let i = 0; i <= total; i += 1) {
+      draw(Math.min(DUR, i / fps));
+      const blob = await new Promise((resolve) => cv.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('canvas capture failed');
+      const res = await fetch(`/api/export/frame?i=${i}`, { method: 'POST', body: blob });
+      if (!res.ok) throw new Error(`frame ${i} rejected`);
+      if (i % 5 === 0) {
+        progress((i / total) * 100, `Rendering ${Math.round((i / total) * 100)}%`);
+        await sleep(0);
+      }
+    }
+
+    progress(100, format === 'gif' ? 'Building the GIF…' : 'Encoding with ffmpeg…');
+    const finished = await fetch(`/api/export/finish?format=${format}&fps=${fps}&kind=rank`, { method: 'POST' });
+    const payload = await finished.json();
+    if (!finished.ok || payload.error) throw new Error(payload.error || 'encode failed');
+    const a = document.createElement('a');
+    a.href = payload.url;
+    a.download = payload.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    $('msg').textContent = `Saved ${payload.name}`;
+  } catch (error) {
+    $('msg').textContent = `Export failed: ${error.message}`;
+  } finally {
+    hideProgress();
+    buttons.forEach((b) => (b.disabled = false));
+    busy = false;
+    replay();
+  }
+}
+
+// ------------------------------------------------------------------ wiring
+$('who').value = (() => {
+  try {
+    return localStorage.getItem('tokglass.title') || 'mar';
+  } catch {
+    return 'mar';
+  }
+})();
+$('who').addEventListener('input', (event) => {
+  try {
+    localStorage.setItem('tokglass.title', event.target.value.slice(0, 18));
+  } catch {}
+});
+
+$('sq').addEventListener('change', (event) => {
+  square = event.target.checked;
+  draw(8);
+});
+
+$('replay').addEventListener('click', replay);
+$('png').addEventListener('click', () => record('png'));
+$('gif').addEventListener('click', () => record('gif'));
+$('mp4').addEventListener('click', () => record('mp4'));
+cv.addEventListener('click', () => {
+  if (!busy) replay();
+});
+
+function paintRanks() {
+  const host = $('ranks');
+  host.innerHTML = R.map(
+    (rank, index) =>
+      `<button data-rank="${index}" aria-pressed="${index === current}">${rank[0]}</button>`
+  ).join('');
+  host.querySelectorAll('[data-rank]').forEach((button) => {
+    button.onclick = () => {
+      current = Number(button.dataset.rank);
+      paintRanks();
+      replay();
+    };
+  });
+}
+
+paintRanks();
+replay();
+requestAnimationFrame(loop);
+
+// Live tier from the app: 7-day tokens pick the rank we animate up to.
+(async () => {
+  try {
+    const res = await fetch('/api/widget/data', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    weekTokens = Number(data.week?.tokens) || 0;
+    let index = 0;
+    for (let i = 0; i < R.length; i += 1) if (weekTokens >= R[i][5]) index = i;
+    current = index;
+    paintRanks();
+    replay();
+  } catch {
+    /* offline is fine: the buttons still let you pick a rank */
+  }
+})();
+</script>
+</body>
+</html>

@@ -50,7 +50,7 @@ pub struct App {
     pub update: Mutex<crate::update::State>,
 }
 
-pub const VERSION: &str = "2.2.0";
+pub const VERSION: &str = "2.2.1";
 
 impl App {
     pub fn new(store: Store, pricing: Pricing, settings: Settings) -> Self {
@@ -210,6 +210,7 @@ const EMBEDDED_UI: &[(&str, &str)] = &[
     ("widget.html", include_str!("../../ui/widget.html")),
     ("widget.css", include_str!("../../ui/widget.css")),
     ("widget.js", include_str!("../../ui/widget.js")),
+    ("rankup.html", include_str!("../../ui/rankup.html")),
 ];
 
 /// Binary UI assets: the app mark in the titlebar.
@@ -556,6 +557,9 @@ pub fn route(app: &App, req: &Request) -> Response {
             }
             if path == "/widget" || path == "/widget/" {
                 return static_file(app, "widget.html");
+            }
+            if path == "/rankup" || path == "/rankup/" {
+                return static_file(app, "rankup.html");
             }
             if let Some(rest) = path.strip_prefix("/ui/") {
                 return static_file(app, rest);

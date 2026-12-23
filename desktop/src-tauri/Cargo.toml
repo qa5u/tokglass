@@ -1,6 +1,6 @@
 [package]
 name = "tokglass"
-version = "2.2.0"
+version = "2.2.1"
 edition = "2021"
 description = "TokGlass - local AI token tracker"
 authors = ["TokGlass"]
