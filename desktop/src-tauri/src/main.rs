@@ -14,6 +14,7 @@ mod settings;
 mod store;
 mod time;
 mod update;
+mod widgets;
 
 use api::{App, WindowAction};
 use pricing::Pricing;
@@ -302,6 +303,17 @@ fn run_ui() {
             #[cfg(windows)]
             apply_taskbar_icons(&window);
 
+            // Widgets need the window system; hand the state a handle, then put
+            // back whatever the user had open last time.
+            builder_state.set_handle(app.handle().clone());
+            {
+                let widgets_state = builder_state.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(1500));
+                    crate::widgets::restore(&widgets_state);
+                });
+            }
+
             // Never leave the user with an invisible window if the first page
             // load is slow: show it anyway a moment later.
             let fallback = window.clone();
@@ -412,6 +424,14 @@ fn run_ui() {
             Ok(())
         })
         .on_window_event(move |window, event| {
+            // Widget windows are independent: they close for real, and every
+            // move is remembered so the next launch puts them back.
+            if window.label().starts_with("w-") {
+                if let tauri::WindowEvent::Moved(pos) = event {
+                    crate::widgets::remember_position(&event_state, window.label(), pos.x, pos.y);
+                }
+                return;
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 let to_tray = event_state
                     .settings

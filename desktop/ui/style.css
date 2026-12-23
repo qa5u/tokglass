@@ -255,7 +255,7 @@ html[data-bg="video"] .side-item.active {
   min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 2px 6px 26px 2px;
+  padding: 8px 8px 34px 4px;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
 }
@@ -271,7 +271,7 @@ html[data-bg="video"] .side-item.active {
   padding: 6px 4px 16px;
   flex-wrap: wrap;
 }
-.page-title { font-size: 25px; font-weight: 600; letter-spacing: -0.022em; line-height: 1.15; }
+.page-title { font-size: 27px; font-weight: 600; letter-spacing: -0.022em; line-height: 1.15; }
 .page-sub { font-size: 12.5px; color: var(--faint); margin-top: 5px; }
 .page-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
@@ -297,7 +297,7 @@ html[data-bg="video"] .surface {
   border: 1px solid rgba(255, 255, 255, 0.10);
 }
 
-.card { padding: 16px 18px; }
+.card { padding: 20px 22px; }
 .card-head {
   display: flex;
   align-items: center;
@@ -309,7 +309,7 @@ html[data-bg="video"] .surface {
 .card-title b { color: var(--ink); font-weight: 550; }
 .card-meta { font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
 
-.grid { display: grid; gap: 12px; }
+.grid { display: grid; gap: 14px; }
 .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -908,3 +908,119 @@ input[type="range"]:disabled { opacity: 0.4; cursor: default; }
   * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
 }
 body.reduce-motion * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+
+
+/* ---------------------------------------------------------------- widgets */
+.widget-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+.widget-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.025);
+  transition: transform 220ms var(--ease, cubic-bezier(.22,1,.36,1)), background 220ms ease, border-color 220ms ease;
+}
+.widget-chip:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.10);
+}
+.widget-chip-name { font-size: 12.5px; font-weight: 600; color: var(--ink, #f2f1f7); }
+.widget-chip-note { font-size: 11px; color: var(--faint, rgba(232,230,242,.34)); margin-top: 2px; }
+/* ------------------------------------------------------------- motion pass */
+/* One easing ramp, roomier panels, and motion that only ever explains a change
+   (where a page came from, what a press did), never decoration for its own sake. */
+
+:root {
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
+  --r-lg: 22px;
+  --r-md: 14px;
+  --r-sm: 10px;
+}
+
+.main > * { animation-fill-mode: both; }
+
+.main.page-in > * {
+  animation: pageRise 560ms var(--ease) both;
+}
+
+@keyframes pageRise {
+  from { opacity: 0; transform: translateY(12px) scale(0.993); }
+  to { opacity: 1; transform: none; }
+}
+
+.surface {
+  transition:
+    transform 300ms var(--ease),
+    border-color 300ms var(--ease-soft),
+    background 300ms var(--ease-soft),
+    box-shadow 300ms var(--ease);
+}
+
+.surface:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.13);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.28);
+}
+
+.sortable { cursor: grab; }
+.sortable.dragging {
+  opacity: 0.5;
+  cursor: grabbing;
+  transform: scale(0.99);
+}
+
+.side-item {
+  transition:
+    background 220ms var(--ease-soft),
+    color 220ms var(--ease-soft),
+    transform 240ms var(--ease);
+}
+.side-item:hover { transform: translateX(2px); }
+.side-item:active { transform: translateX(2px) scale(0.985); }
+.side-item.active::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 50%;
+  width: 3px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 99px;
+  background: var(--accent);
+  animation: railIn 300ms var(--ease) both;
+}
+@keyframes railIn {
+  from { opacity: 0; transform: scaleY(0.4); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+
+.btn { transition: transform 180ms var(--ease), background 200ms var(--ease-soft), border-color 200ms var(--ease-soft), color 200ms var(--ease-soft); }
+.btn:active { transform: scale(0.97); }
+
+.seg button { transition: background 200ms var(--ease-soft), color 200ms var(--ease-soft), transform 180ms var(--ease); }
+.seg button:active { transform: scale(0.96); }
+
+.chart-tip {
+  transition: opacity 180ms var(--ease-soft), transform 220ms var(--ease);
+}
+
+.toast {
+  animation: toastIn 360ms var(--ease) both;
+}
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+.stat-value { letter-spacing: -0.03em; }
+
+.drawer { transition: transform 320ms var(--ease), opacity 240ms var(--ease-soft); }

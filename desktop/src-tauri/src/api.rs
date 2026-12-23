@@ -45,10 +45,12 @@ pub struct App {
     pub export: Mutex<ExportState>,
     pub window: Mutex<Option<Box<dyn Fn(WindowAction) + Send + Sync>>>,
     pub me: Mutex<std::sync::Weak<App>>,
+    /// Set once Tauri has created the window system, so widgets can open windows.
+    pub handle: Mutex<Option<tauri::AppHandle>>,
     pub update: Mutex<crate::update::State>,
 }
 
-pub const VERSION: &str = "2.1.6";
+pub const VERSION: &str = "2.2.0";
 
 impl App {
     pub fn new(store: Store, pricing: Pricing, settings: Settings) -> Self {
@@ -82,6 +84,7 @@ impl App {
             export: Mutex::new(ExportState { dir: None, frames: 0 }),
             window: Mutex::new(None),
             me: Mutex::new(std::sync::Weak::new()),
+            handle: Mutex::new(None),
             update: Mutex::new(crate::update::State::default()),
         }
     }
@@ -110,6 +113,17 @@ impl App {
     pub fn bind(self: &std::sync::Arc<Self>) {
         if let Ok(mut slot) = self.me.lock() {
             *slot = std::sync::Arc::downgrade(self);
+        }
+    }
+
+    /// The window system handle, available once Tauri has started.
+    pub fn handle(&self) -> Option<tauri::AppHandle> {
+        self.handle.lock().ok().and_then(|slot| slot.clone())
+    }
+
+    pub fn set_handle(&self, handle: tauri::AppHandle) {
+        if let Ok(mut slot) = self.handle.lock() {
+            *slot = Some(handle);
         }
     }
 
@@ -193,6 +207,9 @@ const EMBEDDED_UI: &[(&str, &str)] = &[
     ("backdrop.js", include_str!("../../ui/backdrop.js")),
     ("charts.js", include_str!("../../ui/charts.js")),
     ("icons.js", include_str!("../../ui/icons.js")),
+    ("widget.html", include_str!("../../ui/widget.html")),
+    ("widget.css", include_str!("../../ui/widget.css")),
+    ("widget.js", include_str!("../../ui/widget.js")),
 ];
 
 /// Binary UI assets: the app mark in the titlebar.
@@ -465,6 +482,35 @@ pub fn route(app: &App, req: &Request) -> Response {
             let s = app.settings.read().map(|s| s.clone()).unwrap_or_default();
             Response::json(json!(s))
         }
+        "/api/v1/widgets" => widgets_payload(app),
+        "/api/v1/widget/data" => widget_data(app),
+        "/api/v1/widget" if req.method == "POST" => {
+            let id = req.q("id");
+            let action = req.q("action");
+            if crate::widgets::size(&id).is_none() {
+                return Response::json_status(400, json!({ "error": "unknown widget" }));
+            }
+            let busy = app
+                .me
+                .lock()
+                .ok()
+                .and_then(|slot| slot.upgrade())
+                .ok_or_else(|| "app is shutting down".to_string());
+            let busy = match busy {
+                Ok(app) => app,
+                Err(e) => return Response::json_status(500, json!({ "error": e })),
+            };
+            let result = match action.as_str() {
+                "open" => crate::widgets::set_enabled(&busy, &id, true),
+                "close" => crate::widgets::set_enabled(&busy, &id, false),
+                "drag" => crate::widgets::drag(&busy, &id),
+                _ => Err(format!("unknown widget action '{action}'")),
+            };
+            match result {
+                Ok(()) => Response::json(json!({ "ok": true })),
+                Err(e) => Response::json_status(500, json!({ "error": e })),
+            }
+        }
         "/api/v1/background" if req.method == "POST" => upload_background(app, req),
         "/api/v1/background" => serve_background(app, req),
         "/api/v1/background/clear" if req.method == "POST" => clear_background(app),
@@ -507,6 +553,9 @@ pub fn route(app: &App, req: &Request) -> Response {
         _ => {
             if path == "/" || path == "/index.html" {
                 return static_file(app, "index.html");
+            }
+            if path == "/widget" || path == "/widget/" {
+                return static_file(app, "widget.html");
             }
             if let Some(rest) = path.strip_prefix("/ui/") {
                 return static_file(app, rest);
@@ -844,8 +893,72 @@ fn valid_month(raw: &str) -> Option<String> {
     Some(format!("{year:04}-{month:02}"))
 }
 
-fn totals_json(t: &Totals) -> Value {
-    json!({
+/// What the settings page needs: every widget kind, whether it is on, and
+/// whether its window is actually on screen.
+fn widgets_payload(app: &App) -> Response {
+    let enabled = app.settings.read().map(|s| s.widgets.clone()).unwrap_or_default();
+    let busy = app.me.lock().ok().and_then(|slot| slot.upgrade());
+    let list = crate::widgets::KINDS
+        .iter()
+        .map(|(id, width, height)| {
+            json!({
+                "id": id,
+                "width": width,
+                "height": height,
+                "enabled": enabled.iter().any(|kind| kind == id),
+                "open": busy.as_ref().map(|app| crate::widgets::is_open(app, id)).unwrap_or(false),
+            })
+        })
+        .collect::<Vec<_>>();
+    Response::json(json!({ "widgets": list }))
+}
+
+/// One payload for every widget window, refreshed on a timer.
+fn widget_data(app: &App) -> Response {
+    let today = time::today();
+    let yesterday = time::add_days(&today, -1);
+    let month_start = time::month_start(&today);
+    let month_to = time::month_end(&month_start);
+    let week_from = time::add_days(&today, -6);
+    let trend_from = time::add_days(&today, -13);
+
+    let day_q = |from: &str, to: &str| Query { from: from.into(), to: to.into(), ..Default::default() };
+
+    let today_totals = app.store.totals(&day_q(&today, &today));
+    let yesterday_totals = app.store.totals(&day_q(&yesterday, &yesterday));
+    let month_q = day_q(&month_start, &month_to);
+    let month_totals = app.store.totals(&month_q);
+    let week_totals = app.store.totals(&day_q(&week_from, &today));
+    let month_days = app.store.days(&month_q);
+    let trend = app.store.days(&day_q(&trend_from, &today));
+    let models = app.store.group_by(&month_q, "model", 5);
+    let agents = app.store.group_by(&day_q(&today, &today), "source", 4);
+
+    Response::json(json!({
+        "now": time::now_ms(),
+        "today": { "day": today, "tokens": today_totals.total(), "cost": today_totals.cost, "messages": today_totals.messages },
+        "yesterday": { "tokens": yesterday_totals.total(), "cost": yesterday_totals.cost },
+        "month": {
+            "label": time::month_label(&month_start),
+            "days": time::days_between(&month_start, &month_to) + 1,
+            "tokens": month_totals.total(),
+            "cost": month_totals.cost,
+            "active_days": month_totals.active_days,
+        },
+        "week": { "tokens": week_totals.total(), "cost": week_totals.cost },
+        "month_days": month_days.iter().map(day_json).collect::<Vec<_>>(),
+        "trend": trend.iter().map(day_json).collect::<Vec<_>>(),
+        "models": models.iter().map(|m| json!({ "model": m.key, "tokens": m.total(), "cost": m.cost })).collect::<Vec<_>>(),
+        "agents": agents.iter().map(|a| json!({ "id": a.key, "tokens": a.total(), "cost": a.cost })).collect::<Vec<_>>(),
+        "scan": {
+            "scanning": app.scanning.load(Ordering::SeqCst),
+            "last_at": app.last_scan_at.load(Ordering::SeqCst),
+        },
+        "version": VERSION,
+    }))
+}
+
+fn totals_json(t: &Totals) -> Value {    json!({
         "input": t.input, "output": t.output, "reasoning": t.reasoning,
         "cache_read": t.cache_read, "cache_write": t.cache_write,
         "total": t.total(), "context": t.context(), "cost": t.cost,

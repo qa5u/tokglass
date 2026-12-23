@@ -25,6 +25,10 @@ pub struct Settings {
     pub bg_file: String,
     /// Changes on every upload so the webview drops its cached copy.
     pub bg_rev: i64,
+    /// Floating widgets that should be on screen. Restored on every launch.
+    pub widgets: Vec<String>,
+    /// Last dragged position of each widget, in screen coordinates.
+    pub widget_pos: std::collections::BTreeMap<String, (i32, i32)>,
 }
 
 impl Default for Settings {
@@ -44,6 +48,8 @@ impl Default for Settings {
             bg_dim: 0.30,
             bg_file: String::new(),
             bg_rev: 0,
+            widgets: Vec::new(),
+            widget_pos: std::collections::BTreeMap::new(),
         }
     }
 }

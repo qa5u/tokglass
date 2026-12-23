@@ -291,6 +291,14 @@ async function render() {
   } catch (error) {
     main.innerHTML = errorState(error.message || "Something went wrong", () => render());
   }
+  // Every page arrives the same way: the shell fades and the blocks rise in a
+  // short stagger. Cheap to run, and it makes tab switches feel intentional.
+  main.classList.remove("page-in");
+  const blocks = [...main.children];
+  blocks.forEach((el, index) => {
+    el.style.animationDelay = `${Math.min(index * 42, 240)}ms`;
+  });
+  requestAnimationFrame(() => main.classList.add("page-in"));
 }
 
 let softRefreshing = false;
@@ -315,8 +323,67 @@ async function softRefresh() {
   }
 }
 
-function loadingState(main, cards = 4) {
-  main.innerHTML = `
+/** Drag the big blocks of a page into the order you like. The order is kept per
+ *  page in localStorage, and every block keeps its own drag affordance. */
+function makeSortable(container, key, selector) {
+  if (!container) return;
+  const items = [...container.children].filter((el) => el.matches && el.matches(selector));
+  if (items.length < 2) return;
+
+  const storeKey = `tokglass.order.${key}`;
+  let dragging = null;
+
+  const persist = () => {
+    const order = [...container.children]
+      .filter((el) => items.includes(el))
+      .map((el) => Number(el.dataset.sort));
+    try {
+      localStorage.setItem(storeKey, JSON.stringify(order));
+    } catch {
+      /* private mode, or storage full: the layout just is not remembered */
+    }
+  };
+
+  items.forEach((el, index) => {
+    el.dataset.sort = String(index);
+    el.classList.add("sortable");
+    el.addEventListener("dragstart", (event) => {
+      dragging = el;
+      el.classList.add("dragging");
+      event.dataTransfer.effectAllowed = "move";
+      try {
+        event.dataTransfer.setData("text/plain", String(index));
+      } catch {}
+    });
+    el.addEventListener("dragend", () => {
+      el.classList.remove("dragging");
+      dragging = null;
+      persist();
+    });
+    el.addEventListener("dragover", (event) => {
+      if (!dragging || dragging === el) return;
+      event.preventDefault();
+      const box = el.getBoundingClientRect();
+      const after = event.clientY > box.top + box.height / 2;
+      container.insertBefore(dragging, after ? el.nextSibling : el);
+    });
+  });
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(storeKey) || "null");
+    if (Array.isArray(saved) && saved.length === items.length) {
+      const byIndex = new Map(items.map((el, index) => [index, el]));
+      for (const index of saved) {
+        const el = byIndex.get(index);
+        if (el) container.appendChild(el);
+      }
+    }
+  } catch {
+    /* ignore a stale layout */
+  }
+}
+
+function loadingState(main, cards = 4) {  main.innerHTML = `
     <div class="page-head"><div><div class="skeleton" style="width:170px;height:26px"></div>
       <div class="skeleton" style="width:230px;height:12px;margin-top:9px"></div></div></div>
     <div class="grid grid-4">${Array.from({ length: cards })
@@ -870,6 +937,8 @@ async function pageOverview(main) {
   bindRange(main);
   $("#scanNow")?.addEventListener("click", () => startScan(true));
   mountSparklines(main);
+  // Everything below the title is yours to rearrange; the order is remembered.
+  makeSortable(main, "overview", ".grid, .surface, .col");
 
   requestAnimationFrame(() => {
     const days = range.days || [];
@@ -1749,6 +1818,22 @@ async function pageSettings(main) {
         </div>
       </div>
 
+      <div class="surface card" id="widgetCard">
+        <div class="card-head">
+          <div class="card-title"><b>Widgets</b></div>
+          <div class="card-meta">Float on top of everything</div>
+        </div>
+        <div class="stack" style="gap:12px">
+          <div class="faint" style="font-size:11.5px">
+            Small cards that stay above other windows. Drag one anywhere; it comes back
+            in the same place next launch. Close it with the × on the card.
+          </div>
+          <div class="widget-grid" id="widgetGrid">
+            <div class="faint" style="font-size:12px">Loading widgets…</div>
+          </div>
+        </div>
+      </div>
+
       <div class="surface card" id="bgCard">
         <div class="card-head">
           <div class="card-title"><b>Background</b></div>
@@ -1916,6 +2001,7 @@ async function pageSettings(main) {
   });
 
   initBackgroundSettings(main);
+  initWidgetSettings(main);
 
   $("#scanMinutes", main).onchange = async (e) => {
     await saveSetting({ auto_scan_minutes: Number(e.target.value) });
@@ -2020,8 +2106,60 @@ function settingRow(title, note, key, value) {
   </div>`;
 }
 
-function markBackgroundSettings(root, settings) {
-  const color = (settings.bg_color || "#0a0a0e").toLowerCase();
+const WIDGET_COPY = {
+  today: { name: "Today", note: "Tokens and spend so far today." },
+  month: { name: "This month", note: "Month to date, with active days." },
+  rank: { name: "Rank", note: "Tier and worldwide percentile." },
+  trend: { name: "14-day trend", note: "Sparkline of the last two weeks." },
+  models: { name: "Top models", note: "Where this month's tokens went." },
+  calendar: { name: "Month grid", note: "One square per day, greener with spend." },
+};
+
+async function initWidgetSettings(main) {
+  const grid = $("#widgetGrid", main);
+  if (!grid) return;
+
+  const paint = (list) => {
+    grid.innerHTML = list
+      .map((widget) => {
+        const copy = WIDGET_COPY[widget.id] || { name: widget.id, note: "" };
+        return `<div class="widget-chip">
+          <div class="widget-chip-copy">
+            <div class="widget-chip-name">${esc(copy.name)}</div>
+            <div class="widget-chip-note">${esc(copy.note)}</div>
+          </div>
+          <button class="switch" role="switch" aria-checked="${widget.enabled ? "true" : "false"}"
+            aria-label="${esc(copy.name)} widget" data-widget="${widget.id}"></button>
+        </div>`;
+      })
+      .join("");
+
+    grid.querySelectorAll("[data-widget]").forEach((button) => {
+      button.onclick = async () => {
+        const id = button.dataset.widget;
+        const next = button.getAttribute("aria-checked") !== "true";
+        const copy = WIDGET_COPY[id] || { name: id };
+        button.setAttribute("aria-checked", String(next));
+        try {
+          await post(`/api/v1/widget?action=${next ? "open" : "close"}&id=${encodeURIComponent(id)}`);
+          toast(next ? `${copy.name} widget pinned on screen` : `${copy.name} widget closed`);
+        } catch (error) {
+          button.setAttribute("aria-checked", String(!next));
+          toast(error.message || "The widget could not open", "warn");
+        }
+      };
+    });
+  };
+
+  try {
+    const payload = await api("/api/v1/widgets");
+    paint(payload.widgets || []);
+  } catch {
+    grid.innerHTML = `<div class="faint" style="font-size:12px">Widgets are unavailable in this build.</div>`;
+  }
+}
+
+function markBackgroundSettings(root, settings) {  const color = (settings.bg_color || "#0a0a0e").toLowerCase();
   $$("[data-bg-color]", root).forEach((btn) =>
     btn.setAttribute(
       "aria-pressed",

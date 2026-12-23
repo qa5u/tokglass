@@ -75,7 +75,7 @@ pub fn write_url(port: u16) {
     }
 }
 
-fn read_url() -> Option<String> {
+pub fn read_url() -> Option<String> {
     let text = std::fs::read_to_string(url_file()).ok()?;
     let url = text.trim().to_string();
     if url.starts_with("http://127.0.0.1:") {

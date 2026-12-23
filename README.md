@@ -45,6 +45,8 @@ update.
 
 - An overview of today, this month and where the spend is going
 - A calendar where each day turns greener the more tokens you spent
+- Floating widgets you can pin above other windows: today, month, rank, trend,
+  models and a month grid, each draggable and remembered
 - Analytics, sessions, models, projects and per-agent detection status
 - A rank card with a for-fun worldwide percentile, exported as PNG, GIF or MP4,
   with a square-corner option for WhatsApp
