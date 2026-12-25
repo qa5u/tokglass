@@ -1,5 +1,7 @@
 # TokGlass
-
+<p align="center">
+  <img src="assets/tokglass-banner.png" alt="tokglass, a token tracker" width="100%">
+</p>
 TokGlass is a small Windows app for one question: where did all my AI tokens go?
 
 It reads the usage logs your coding agents already write to disk and turns them
