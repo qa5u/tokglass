@@ -60,7 +60,3 @@ update.
 - Your own window background: colour, image, GIF or video
 - One running instance, a tray icon, start with Windows, and automatic rescans
   that only read new log lines
-
-## License
-
-MIT
